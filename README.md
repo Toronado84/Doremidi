@@ -55,7 +55,8 @@ tests/       node --test
 ## Rules the code enforces
 
 - **Listen-only.** `requestMIDIAccess({ sysex: false })`, inputs only. `tests/listen-only.test.ts` fails if any code in `src/` touches MIDI outputs, calls `send()`, or asks for SysEx.
-- **Port choice.** The app listens to exactly one input. It prefers a port named after "MIDI I/O Port" and never auto-picks a "Mixer Control" or "L6 Editor" port. Alex's choice is remembered by id and by name.
+- **Port choice.** By default the app listens to every input except the L6max "Mixer Control" and "L6 Editor" ports, so the Kawai direct and the L6max "MIDI I/O Port" both work with no setup. Settings can narrow it to one port, remembered by id and by name. Rescan re-requests MIDI access for devices plugged in after launch.
+- **Kawai NV10S.** Sustain (CC64, half-pedal values treated as down at 64+) and sostenuto (CC66) both keep notes sounding. A Program Change straight from the piano (changing its sound) is labelled "from the piano", not a Digitakt pattern change; through the L6max the two cannot be told apart.
 - **Channel roles depend on the message type.** The NV10S sends on channel 1 by default, the same channel the Digitakt uses for pattern Program Changes. Notes on ch 1 count as the player; a Program Change on ch 1 counts as a pattern change.
 - **Export/import** moves all progress between phones as one JSON file. Each phone keeps its own MIDI and audio input choice.
 
@@ -71,10 +72,18 @@ tests/       node --test
 | 6 | Does `claude.ai/new?project=…&q=…` open inside the Project in the Claude app? | Stage 3 | Share sheet, then Copy |
 | – | Digitakt II Program Change → pattern name (0 = A01, 17 = B02) | `core/format.ts` | Raw program number is always shown |
 | – | Android may give a reconnected port a new id | `io/midi.ts` | Re-match by name |
+| – | Chrome on Android may not notice a USB device plugged in after launch | `io/midi.ts` | Rescan button |
+| – | NV10S: Bluetooth MIDI on may disable USB MIDI | Diagnostics checklist | Turn Bluetooth MIDI off |
+| – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 0.1 (16 Dec 2026)
+- Listens to all usable MIDI inputs by default; ports are opened explicitly and open errors shown.
+- Diagnostics: per-port "receiving · n" counter, Rescan button, "Not hearing the Kawai NV10S?" checklist (opens by itself when nothing is heard).
+- Sostenuto pedal support; Program Changes straight from the piano no longer read as pattern changes.
 
 ### Stage 0 (16 Dec 2026)
 - Installable PWA with offline service worker, landscape-first layout, nav rail on the right edge (bottom bar in portrait).

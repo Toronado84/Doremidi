@@ -289,3 +289,13 @@ table.kv td:last-child { color: var(--paper); word-break: break-word; }
   .bpm { font-size: 36px; }
   .log { max-height: calc(100vh - 120px); }
 }
+
+/* Troubleshooting checklist */
+details.checks { border-top: 1px solid var(--line); padding-top: var(--gap-3); }
+details.checks summary {
+  min-height: var(--touch); display: flex; align-items: center; cursor: pointer;
+  color: var(--teal); font-family: var(--font-mono); font-size: var(--size-label);
+  letter-spacing: var(--mono-track); text-transform: uppercase;
+}
+details.checks ol { margin: var(--gap-2) 0 0; padding-left: 1.3em; display: grid; gap: var(--gap-2); color: var(--soft); font-size: 15px; }
+details.checks b { color: var(--paper); font-weight: 600; }

@@ -45,7 +45,7 @@ export function mountLive(root: HTMLElement): () => void {
     const b = [...app.bass.values()].sort((x, y) => x.note - y.note)[0];
     bass.textContent = b ? noteLabel(b.note, o) : '—';
     bass.classList.toggle('none', !b);
-    input.textContent = midi.activeName() ?? 'None chosen · see Settings';
+    input.textContent = midi.activeNames().join(' + ') || 'Nothing connected · see Diag';
   });
 
   // Clock is not an app change event (too frequent), so poll it gently.

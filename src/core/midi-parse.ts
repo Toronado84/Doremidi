@@ -18,8 +18,8 @@ export type MidiEvent =
   | { kind: 'reset' }
   | { kind: 'other'; bytes: number[] };
 
-/** A parsed event plus its arrival time (ms, performance.now() clock). */
-export type TimedMidiEvent = MidiEvent & { t: number };
+/** A parsed event plus its arrival time (ms, performance.now() clock) and source port name. */
+export type TimedMidiEvent = MidiEvent & { t: number; src?: string };
 
 /** Channels are reported 1-16, as on the hardware. */
 export function parseMidi(data: ArrayLike<number>): MidiEvent {

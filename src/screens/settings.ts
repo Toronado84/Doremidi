@@ -6,7 +6,7 @@ import { midi } from '../io/midi.ts';
 import { audio } from '../io/audio.ts';
 import { exportAll, importAll, validateExport } from '../store/db.ts';
 import { h, toast } from '../ui/dom.ts';
-import { connectMidi } from './shared.ts';
+import { connectMidi, setListen } from './shared.ts';
 
 const ROLE_LABELS: [keyof ChannelMap, string][] = [
   ['bass', 'Backing bass · T-8'],
@@ -67,13 +67,9 @@ function inputsPanel(s: Settings) {
   let midiControl: Node;
   if (st.state === 'ready') {
     const sel = h('select', { 'aria-label': 'MIDI input' },
-      h('option', { value: '' }, '— none —'),
-      st.ports.map((p) => h('option', { value: p.id, selected: p.id === st.activeId }, p.name)));
-    sel.addEventListener('change', async () => {
-      midi.attach(sel.value || null);
-      const p = st.ports.find((x) => x.id === sel.value);
-      await app.updateSettings({ midiInputId: p?.id ?? null, midiInputName: p?.name ?? null });
-    });
+      h('option', { value: '', selected: st.mode === 'all' }, 'All inputs (recommended)'),
+      ...st.ports.map((p) => h('option', { value: p.id, selected: st.mode === 'one' && p.id === st.selectedId }, `Only ${p.name}`)));
+    sel.addEventListener('change', () => void setListen(sel.value ? 'one' : 'all', sel.value || null));
     midiControl = sel;
   } else if (st.state === 'unsupported') {
     midiControl = h('p', { class: 'note-amber' }, 'No Web MIDI in this browser. Use Chrome on Android.');
@@ -93,7 +89,7 @@ function inputsPanel(s: Settings) {
   });
 
   return panel('Inputs',
-    field('MIDI input', midiControl, 'On the L6max, pick the port named after “MIDI I/O Port”.'),
+    field('MIDI input', midiControl, 'All inputs hears the Kawai directly or the L6max “MIDI I/O Port”, and ignores the mixer control ports.'),
     field('Audio input', audioSel, 'L6max in USB Audio Interface > Stereo mix. Start it on Diagnostics to grant access and see names.'),
   );
 }

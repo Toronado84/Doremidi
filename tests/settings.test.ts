@@ -46,3 +46,20 @@ test('settings normalise drops bad values', () => {
   assert.deepEqual(n.playerChannels, [2]);
   assert.equal(n.handSplit, 64);
 });
+
+test('listen-all mode takes the Kawai and the rig port, never the control ports', async () => {
+  const { listenablePorts } = await import('../src/core/settings.ts');
+  const ports = [
+    { id: 'a', name: 'ZOOM L6max Mixer Control' },
+    { id: 'b', name: 'ZOOM L6max for L6 Editor' },
+    { id: 'c', name: 'ZOOM L6max MIDI I/O Port' },
+    { id: 'k', name: 'USB-MIDI' },
+  ];
+  assert.deepEqual(listenablePorts(ports).map((p) => p.id), ['c', 'k']);
+});
+
+test('listen mode defaults to all and survives normalising', () => {
+  assert.equal(normaliseSettings({}).midiListen, 'all');
+  assert.equal(normaliseSettings({ midiListen: 'one' }).midiListen, 'one');
+  assert.equal(normaliseSettings({ midiListen: 'x' }).midiListen, 'all');
+});

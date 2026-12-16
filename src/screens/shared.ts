@@ -4,14 +4,13 @@ import { audio } from '../io/audio.ts';
 import { midi } from '../io/midi.ts';
 import { toast } from '../ui/dom.ts';
 
-export async function connectMidi(): Promise<void> {
-  await midi.start(app.settings.midiInputId, app.settings.midiInputName);
-  const s = midi.status;
-  if (s.state === 'ready' && s.activeId) {
-    const name = midi.activeName();
-    if (name && (name !== app.settings.midiInputName || s.activeId !== app.settings.midiInputId)) {
-      await app.updateSettings({ midiInputId: s.activeId, midiInputName: name });
-    }
+/** Ask for MIDI access (or rescan) and listen as Settings says. */
+export async function connectMidi(rescan = false): Promise<void> {
+  const s = app.settings;
+  await midi.start(s.midiListen, s.midiInputId, s.midiInputName, rescan);
+  const st = midi.status;
+  if (rescan && st.state === 'ready') {
+    toast(st.ports.length ? `Found ${st.ports.length} MIDI input${st.ports.length > 1 ? 's' : ''}` : 'Still no MIDI inputs');
   }
 }
 
@@ -23,6 +22,14 @@ export async function autoConnectMidi(): Promise<void> {
   } catch {
     // permissions.query('midi') unsupported: wait for the button.
   }
+}
+
+/** Change what the app listens to and remember it. */
+export async function setListen(mode: 'all' | 'one', id: string | null): Promise<void> {
+  midi.setMode(mode, id);
+  const st = midi.status;
+  const name = st.state === 'ready' ? st.ports.find((p) => p.id === id)?.name ?? null : null;
+  await app.updateSettings({ midiListen: mode, midiInputId: mode === 'one' ? id : null, midiInputName: mode === 'one' ? name : null });
 }
 
 export async function startAudio(): Promise<void> {

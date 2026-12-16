@@ -1,7 +1,7 @@
 // App-wide state: settings, the live MIDI picture, clock and Program Change log.
 import { ClockTracker } from './core/clock.ts';
 import type { TimedMidiEvent } from './core/midi-parse.ts';
-import { roleOf, type Role, type Settings } from './core/settings.ts';
+import { classifyPort, roleOf, type Role, type Settings } from './core/settings.ts';
 import { midi } from './io/midi.ts';
 import { loadSettings, saveSettings } from './store/db.ts';
 
@@ -24,7 +24,12 @@ class App {
   /** Backing bass notes sounding on the bass channel. */
   readonly bass = new Map<number, Held>();
   sustain = false;
+  /** Sostenuto (CC66): notes held when it went down keep sounding until it lifts. */
+  sostenuto = false;
+  readonly sostenutoHeld = new Map<number, Held>();
   counts = { clock: 0, activeSensing: 0, total: 0 };
+  /** Messages received per input port (by name), active sensing included. */
+  readonly perPort = new Map<string, number>();
   lastPlayerNote: Held | null = null;
   private listeners = new Set<() => void>();
   private settingsListeners = new Set<(s: Settings) => void>();
@@ -54,6 +59,7 @@ class App {
   /** Notes Alex is sounding now: held keys plus pedal-sustained ones. */
   sounding(): Held[] {
     const m = new Map(this.pedalled);
+    this.sostenutoHeld.forEach((v, k) => m.set(k, v));
     this.held.forEach((v, k) => m.set(k, v));
     return [...m.values()].sort((a, b) => a.note - b.note);
   }
@@ -62,6 +68,7 @@ class App {
     this.log.length = 0;
     this.pcLog.length = 0;
     this.counts = { clock: 0, activeSensing: 0, total: 0 };
+    this.perPort.clear();
     this.notify();
   }
 
@@ -71,6 +78,11 @@ class App {
 
   private handle(e: TimedMidiEvent) {
     this.counts.total++;
+    if (e.src) {
+      const first = !this.perPort.has(e.src);
+      this.perPort.set(e.src, (this.perPort.get(e.src) ?? 0) + 1);
+      if (first) this.notify(); // so "receiving" shows even for active sensing alone
+    }
     switch (e.kind) {
       case 'clock':
         this.counts.clock++;
@@ -83,7 +95,12 @@ class App {
       case 'continue': this.clock.continue(); break;
       case 'stop': this.clock.stop(); break;
     }
-    const role = roleOf(e, this.settings);
+    let role = roleOf(e, this.settings);
+    // The Kawai sends Program Change on ch 1 when its sound is changed, the same
+    // channel as Digitakt pattern changes. Straight from the piano (any port other
+    // than the L6max rig port) it is the piano, not a pattern. Through the L6max
+    // the two cannot be told apart. [T]
+    if (e.kind === 'programChange' && role === 'pattern' && e.src && classifyPort(e.src) !== 'preferred') role = 'ignore';
     if (e.kind === 'programChange') {
       this.pcLog.unshift({ t: e.t, at: new Date(), ch: e.ch, program: e.program, role });
       if (this.pcLog.length > PC_MAX) this.pcLog.pop();
@@ -112,9 +129,15 @@ class App {
       // Sustain pedal. The NV10S sends continuous values; treat >= 64 as down.
       this.sustain = e.value >= 64;
       if (!this.sustain) this.pedalled.clear();
+    } else if (e.kind === 'cc' && e.cc === 66) {
+      const down = e.value >= 64;
+      if (down && !this.sostenuto) this.held.forEach((v, k) => this.sostenutoHeld.set(k, v));
+      if (!down) this.sostenutoHeld.clear();
+      this.sostenuto = down;
     } else if (e.kind === 'cc' && (e.cc === 123 || e.cc === 120)) {
       this.held.clear();
       this.pedalled.clear();
+      this.sostenutoHeld.clear();
     }
   }
 }

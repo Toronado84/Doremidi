@@ -13,6 +13,8 @@ export interface ChannelMap {
 
 export interface Settings {
   schema: 1;
+  /** 'all' = every input except the L6max mixer-control and editor ports (default). */
+  midiListen: 'all' | 'one';
   midiInputId: string | null;
   midiInputName: string | null;
   channels: ChannelMap;
@@ -32,6 +34,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   schema: 1,
+  midiListen: 'all',
   midiInputId: null,
   midiInputName: null,
   channels: { bass: 12, synthS1: 13, chords: 14, digitone: 15, autoChannel: 16, pattern: 1 },
@@ -76,6 +79,7 @@ export function normaliseSettings(raw: unknown): Settings {
   if (!raw || typeof raw !== 'object') return s;
   const r = raw as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  if (r.midiListen === 'all' || r.midiListen === 'one') s.midiListen = r.midiListen;
   s.midiInputId = str(r.midiInputId);
   s.midiInputName = str(r.midiInputName);
   s.audioInputId = str(r.audioInputId);
@@ -120,4 +124,9 @@ export function choosePort(ports: PortInfo[], savedId: string | null, savedName:
     ports.find((p) => classifyPort(p.name) !== 'avoid') ??
     null
   );
+}
+
+/** Every port worth listening to in 'all' mode: everything but the L6max control ports. */
+export function listenablePorts(ports: PortInfo[]): PortInfo[] {
+  return ports.filter((p) => classifyPort(p.name) !== 'avoid');
 }
