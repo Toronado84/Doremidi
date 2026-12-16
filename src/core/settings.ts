@@ -82,6 +82,12 @@ export function normaliseSettings(raw: unknown): Settings {
   if (r.midiListen === 'all' || r.midiListen === 'one') s.midiListen = r.midiListen;
   s.midiInputId = str(r.midiInputId);
   s.midiInputName = str(r.midiInputName);
+  // A remembered single port that can never carry the rig sends us back to 'all'.
+  if (s.midiListen === 'one' && s.midiInputName && ['self', 'avoid'].includes(classifyPort(s.midiInputName))) {
+    s.midiListen = 'all';
+    s.midiInputId = null;
+    s.midiInputName = null;
+  }
   s.audioInputId = str(r.audioInputId);
   s.audioInputLabel = str(r.audioInputLabel);
   if (r.channels && typeof r.channels === 'object') {
@@ -104,9 +110,16 @@ export function normaliseSettings(raw: unknown): Settings {
   return s;
 }
 
-/** Port-name heuristics for the L6max. [T] Android's exact names are untested. */
-export function classifyPort(name: string): 'preferred' | 'avoid' | 'neutral' {
+/**
+ * Port-name heuristics. [T] Android's exact names are untested.
+ * 'self' is Android's own "USB Peripheral Port": it exists when the PHONE is the
+ * USB device (as when plugged into a computer). It never carries the piano, and
+ * seeing it alone means the phone is not hosting the USB connection.
+ */
+export type PortClass = 'preferred' | 'avoid' | 'self' | 'neutral';
+export function classifyPort(name: string): PortClass {
   const n = name.toLowerCase();
+  if (n.includes('usb peripheral port')) return 'self';
   if (n.includes('mixer control') || n.includes('l6 editor') || n.includes('for l6')) return 'avoid';
   if (n.includes('midi i/o port')) return 'preferred';
   return 'neutral';
@@ -121,12 +134,12 @@ export function choosePort(ports: PortInfo[], savedId: string | null, savedName:
     ports.find((p) => savedId && p.id === savedId) ??
     ports.find((p) => savedName && p.name === savedName) ??
     ports.find((p) => classifyPort(p.name) === 'preferred') ??
-    ports.find((p) => classifyPort(p.name) !== 'avoid') ??
+    ports.find((p) => classifyPort(p.name) === 'neutral') ??
     null
   );
 }
 
 /** Every port worth listening to in 'all' mode: everything but the L6max control ports. */
 export function listenablePorts(ports: PortInfo[]): PortInfo[] {
-  return ports.filter((p) => classifyPort(p.name) !== 'avoid');
+  return ports.filter((p) => classifyPort(p.name) === 'preferred' || classifyPort(p.name) === 'neutral');
 }

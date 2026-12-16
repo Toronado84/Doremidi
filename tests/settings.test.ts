@@ -63,3 +63,12 @@ test('listen mode defaults to all and survives normalising', () => {
   assert.equal(normaliseSettings({ midiListen: 'one' }).midiListen, 'one');
   assert.equal(normaliseSettings({ midiListen: 'x' }).midiListen, 'all');
 });
+
+test("Android's own USB Peripheral Port is never listened to", async () => {
+  const { listenablePorts, classifyPort, choosePort } = await import('../src/core/settings.ts');
+  assert.equal(classifyPort('USB Peripheral Port'), 'self');
+  assert.deepEqual(listenablePorts([{ id: 's', name: 'USB Peripheral Port' }]), []);
+  assert.equal(choosePort([{ id: 's', name: 'USB Peripheral Port' }, { id: 'k', name: 'KAWAI USB-MIDI' }], null, null)?.id, 'k');
+  const n = normaliseSettings({ midiListen: 'one', midiInputName: 'USB Peripheral Port', midiInputId: 'x' });
+  assert.equal(n.midiListen, 'all');
+});
