@@ -1,0 +1,270 @@
+// Diagnostics: live MIDI log, Program Change log, clock, audio meter, ports.
+// This screen answers the Stage 0 [T] questions on the phone itself.
+import { app } from '../app.ts';
+import { describe, digitaktPattern, fmtT } from '../core/format.ts';
+import { classifyPort } from '../core/settings.ts';
+import { audio } from '../io/audio.ts';
+import { batteryReport } from '../io/battery.ts';
+import { midi, type MidiStatus } from '../io/midi.ts';
+import { setWakeLock, wakeLockOn, wakeLockSupported, onWakeLock } from '../io/wakelock.ts';
+import { h, rafThrottle, toast } from '../ui/dom.ts';
+import { connectMidi, startAudio } from './shared.ts';
+
+export function mountDiagnostics(root: HTMLElement): () => void {
+  const cleanups: (() => void)[] = [];
+
+  // ---------- MIDI ports ----------
+  const portBody = h('div', { class: 'grid' });
+  const renderPorts = (s: MidiStatus) => {
+    if (s.state === 'unsupported') {
+      portBody.replaceChildren(h('p', { class: 'note-amber' }, 'This browser has no Web MIDI. Use Chrome on Android.'));
+      return;
+    }
+    if (s.state === 'idle' || s.state === 'denied') {
+      portBody.replaceChildren(
+        s.state === 'denied' ? h('p', { class: 'note-amber' }, `MIDI access was refused: ${s.message}`) : '',
+        h('button', { class: 'primary', onclick: () => void connectMidi() }, 'Connect MIDI'),
+      );
+      return;
+    }
+    const sel = h('select', { 'aria-label': 'MIDI input' },
+      h('option', { value: '' }, '— none —'),
+      s.ports.map((p) => h('option', { value: p.id, selected: p.id === s.activeId }, p.name)),
+    );
+    sel.addEventListener('change', async () => {
+      midi.attach(sel.value || null);
+      const p = s.ports.find((x) => x.id === sel.value);
+      await app.updateSettings({ midiInputId: p?.id ?? null, midiInputName: p?.name ?? null });
+    });
+    const active = s.ports.find((p) => p.id === s.activeId);
+    portBody.replaceChildren(
+      s.ports.length
+        ? h('ul', { class: 'ports' },
+            s.ports.map((p) => {
+              const c = classifyPort(p.name);
+              return h('li', {},
+                h('span', { class: `dot ${p.id === s.activeId ? 'on' : c === 'avoid' ? 'off' : ''}` }),
+                h('span', {}, p.name),
+                h('span', { class: 'lbl' }, p.id === s.activeId ? 'listening' : c === 'avoid' ? 'not this' : c === 'preferred' ? 'rig port' : ''),
+              );
+            }))
+        : h('p', {}, 'No MIDI inputs. Check the USB-C cable is a data cable and the L6max is on its AC adapter.'),
+      h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Listen to'), sel),
+      active && classifyPort(active.name) === 'avoid'
+        ? h('p', { class: 'note-amber' }, 'This is the mixer control or editor port. Pick the one named after “MIDI I/O Port”.')
+        : '',
+    );
+  };
+  cleanups.push(midi.onStatus(renderPorts));
+
+  // ---------- Clock ----------
+  const bpm = h('div', { class: 'bpm none' }, 'NO CLOCK');
+  const clockInfo = h('table', { class: 'kv' });
+  const drawClock = () => {
+    const c = app.clock.state(performance.now());
+    bpm.textContent = c.present && c.bpm ? c.bpm.toFixed(1) : 'NO CLOCK';
+    bpm.classList.toggle('none', !c.present);
+    clockInfo.replaceChildren(
+      kv('Transport', c.transport === 'unknown' ? 'no start seen' : c.transport),
+      kv('Ticks', c.present ? String(app.counts.clock) : `${app.counts.clock} (none in the last second)`),
+      kv('Fallback', `visual metronome at ${app.settings.fallbackTempo} BPM`),
+    );
+  };
+
+  // ---------- Audio ----------
+  const audioSel = h('select', { 'aria-label': 'Audio input' });
+  const audioBtn = h('button', { class: 'primary' }, 'Start audio');
+  const meters = h('div');
+  const audioInfo = h('table', { class: 'kv' });
+  const refreshDevices = async () => {
+    const list = await audio.devices();
+    audioSel.replaceChildren(
+      h('option', { value: '' }, 'Default input'),
+      ...list.map((d) => h('option', { value: d.id, selected: d.id === app.settings.audioInputId }, d.label)),
+    );
+  };
+  void refreshDevices();
+  const drawAudioInfo = () => {
+    const r = audio.report;
+    audioBtn.textContent = audio.running ? 'Stop audio' : 'Start audio';
+    audioBtn.className = audio.running ? '' : 'primary';
+    audioInfo.replaceChildren(
+      ...(r
+        ? [
+            kv('Device', r.label || '—'),
+            kv('Channels', `${r.channelCount ?? '?'} track · ${r.contextChannels} in graph${r.contextChannels >= 2 ? ' · stereo' : ' · MONO'}`),
+            kv('Sample rate', r.sampleRate ? `${r.sampleRate} Hz` : '?'),
+            kv('Echo · noise · gain', [r.echoCancellation, r.noiseSuppression, r.autoGainControl].map((v) => (v === null ? '?' : v ? 'ON' : 'off')).join(' · ')),
+          ]
+        : [kv('Status', 'Stopped')]),
+    );
+    if (!r) meters.replaceChildren();
+  };
+  audioBtn.addEventListener('click', async () => {
+    if (audio.running) {
+      audio.stop();
+    } else {
+      const id = audioSel.value || null;
+      const label = audioSel.selectedOptions[0]?.textContent ?? null;
+      await app.updateSettings({ audioInputId: id, audioInputLabel: id ? label : null });
+      await startAudio();
+      await refreshDevices(); // labels appear once permission is granted
+    }
+    drawAudioInfo();
+  });
+  drawAudioInfo();
+  const meterRows: { rms: HTMLElement; peak: HTMLElement; val: HTMLElement }[] = [];
+  const drawMeters = () => {
+    const lv = audio.levels();
+    if (!lv) return;
+    if (meterRows.length !== lv.peakDb.length || !meters.childElementCount) {
+      meterRows.length = 0;
+      meters.replaceChildren(
+        ...lv.peakDb.map((_, i) => {
+          const rms = h('div', { class: 'rms' });
+          const peak = h('div', { class: 'peak' });
+          const val = h('span', { class: 'val' });
+          meterRows.push({ rms, peak, val });
+          return h('div', { class: 'meter' },
+            h('span', { class: 'lbl' }, lv.peakDb.length === 1 ? 'M' : i ? 'R' : 'L'),
+            h('div', { class: 'bar' }, rms, peak), val);
+        }),
+      );
+    }
+    // Map -60..0 dBFS onto the bar.
+    const pct = (db: number) => `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%`;
+    lv.peakDb.forEach((p, i) => {
+      const row = meterRows[i];
+      row.rms.style.width = pct(lv.rmsDb[i]);
+      row.peak.style.left = pct(p);
+      row.peak.classList.toggle('hot', p > -1);
+      row.val.textContent = p <= -119 ? '-∞ dB' : `${p.toFixed(1)} dB`;
+    });
+  };
+
+  // ---------- Program Change ----------
+  const pcList = h('ul', { class: 'log' });
+  const pcCount = h('span', { class: 'lbl' });
+  const drawPc = () => {
+    pcCount.textContent = `${app.pcLog.length} received`;
+    pcList.replaceChildren(
+      ...(app.pcLog.length
+        ? app.pcLog.slice(0, 40).map((r) =>
+            h('li', { class: 'pc' },
+              h('span', { class: 't' }, r.at.toLocaleTimeString([], { hour12: false })),
+              h('span', {}, `CH ${r.ch}`),
+              h('span', {}, `PC ${r.program}`),
+              h('span', { class: r.role === 'pattern' ? 'teal' : 'amber' },
+                r.role === 'pattern' ? `pattern ${digitaktPattern(r.program)}` : 'not the pattern channel'),
+            ))
+        : [h('li', { class: 'empty' }, 'None yet. Change pattern on the Digitakt to see one arrive.')]),
+    );
+  };
+
+  // ---------- Live log ----------
+  const logList = h('ul', { class: 'log', 'aria-label': 'MIDI log' });
+  const logCounts = h('span', { class: 'lbl' });
+  const drawLog = () => {
+    const o = { naming: app.settings.naming, accidentals: app.settings.accidentals };
+    logCounts.textContent = `${app.counts.total} events · ${app.counts.clock} clock · ${app.counts.activeSensing} sensing (hidden)`;
+    logList.replaceChildren(
+      ...(app.log.length
+        ? app.log.slice(0, 120).map((r) =>
+            h('li', { class: `${r.role}${r.e.kind === 'programChange' ? ' pc' : ''}` },
+              h('span', { class: 't' }, fmtT(r.t)),
+              h('span', {}, 'ch' in r.e ? `CH${r.e.ch}` : 'SYS'),
+              h('span', { class: 'r' }, r.role),
+              h('span', {}, describe(r.e, o)),
+            ))
+        : [h('li', { class: 'empty' }, 'Waiting for MIDI. Play a note.')]),
+    );
+  };
+
+  // ---------- Device ----------
+  const wakeBtn = h('button', {}, '');
+  const drawWake = () => {
+    wakeBtn.textContent = wakeLockOn() ? 'Screen stays on' : 'Keep screen on';
+    wakeBtn.setAttribute('aria-pressed', String(wakeLockOn()));
+    wakeBtn.className = wakeLockOn() ? 'primary' : '';
+  };
+  wakeBtn.disabled = !wakeLockSupported();
+  wakeBtn.addEventListener('click', () => void setWakeLock(!wakeLockOn()));
+  cleanups.push(onWakeLock(drawWake));
+  drawWake();
+
+  const copyBtn = h('button', { onclick: () => void copyReport() }, 'Copy report');
+  const clearBtn = h('button', { onclick: () => app.clearLog() }, 'Clear logs');
+
+  root.append(
+    h('div', { class: 'eyebrow' }, 'Diagnostics'),
+    h('div', { class: 'grid diag' },
+      h('div', { class: 'col' },
+        h('section', { class: 'panel rise' }, h('span', { class: 'lbl' }, 'MIDI input'), portBody),
+        h('section', { class: 'panel rise' },
+          h('span', { class: 'lbl' }, 'Clock · 24 PPQN'), bpm, clockInfo),
+        h('section', { class: 'panel rise' },
+          h('span', { class: 'lbl' }, 'Audio input'),
+          h('div', { class: 'grid' }, audioSel, audioBtn, meters, audioInfo)),
+        h('section', { class: 'panel rise' },
+          h('span', { class: 'lbl' }, 'This phone'),
+          h('div', { class: 'row' }, wakeBtn, copyBtn, clearBtn)),
+      ),
+      h('div', { class: 'col' },
+        h('section', { class: 'panel rise' },
+          h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Program Change'), h('span', { class: 'spacer' }), pcCount),
+          pcList),
+        h('section', { class: 'panel rise' },
+          h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Live MIDI'), logCounts),
+          logList),
+      ),
+    ),
+  );
+
+  const draw = rafThrottle(() => { drawLog(); drawPc(); });
+  cleanups.push(app.onChange(draw));
+  draw();
+
+  let raf = 0;
+  let lastClock = 0;
+  const loop = (now: number) => {
+    drawMeters();
+    if (now - lastClock > 250) { drawClock(); lastClock = now; }
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  cleanups.push(() => cancelAnimationFrame(raf));
+
+  return () => cleanups.forEach((fn) => fn());
+}
+
+function kv(k: string, v: string) {
+  return h('tr', {}, h('td', {}, k), h('td', {}, v));
+}
+
+/** Plain-text report Alex can paste back to answer the Stage 0 [T] questions. */
+async function copyReport() {
+  const s = midi.status;
+  const c = app.clock.state(performance.now());
+  const r = audio.report;
+  const pcs = app.pcLog.slice(0, 10).map((p) => `  CH ${p.ch} PC ${p.program} (${p.role})`).join('\n') || '  none';
+  const text = [
+    `SECOND EAR · Stage 0 diagnostics · ${new Date().toISOString()}`,
+    `Build: ${__BUILD__}`,
+    `Device: ${navigator.userAgent}`,
+    `Screen: ${screen.width}x${screen.height} @${devicePixelRatio} · installed: ${matchMedia('(display-mode: standalone)').matches}`,
+    `MIDI: ${s.state}`,
+    ...(s.state === 'ready' ? s.ports.map((p) => `  port "${p.name}" id=${p.id}${p.id === s.activeId ? ' [LISTENING]' : ''} (${classifyPort(p.name)})`) : []),
+    `Events: ${app.counts.total} total, ${app.counts.clock} clock, ${app.counts.activeSensing} active sensing`,
+    `Clock: ${c.present && c.bpm ? `${c.bpm.toFixed(2)} BPM` : 'none'} · transport ${c.transport}`,
+    `Program Changes (latest 10):\n${pcs}`,
+    `Audio: ${r ? `"${r.label}" ${r.channelCount ?? '?'}ch track, ${r.contextChannels}ch graph, ${r.sampleRate} Hz, EC ${r.echoCancellation} NS ${r.noiseSuppression} AGC ${r.autoGainControl}` : 'not started'}`,
+    `Wake lock: ${wakeLockSupported() ? (wakeLockOn() ? 'on' : 'off') : 'unsupported'}`,
+    await batteryReport(),
+  ].join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Report copied');
+  } catch {
+    toast('Copy failed: clipboard blocked');
+  }
+}

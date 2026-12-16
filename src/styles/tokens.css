@@ -1,0 +1,72 @@
+/* SECOND EAR design tokens: "noise in, signal out". Alex brand v0.1.
+   Dark first. No red anywhere. No pure white or black. */
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/space-grotesk-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/inter.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-500.woff2') format('woff2');
+}
+
+:root {
+  /* Colour */
+  --ink: #0B1114;
+  --deep: #10292C;
+  --line: #1F3A3D;
+  --teal: #2BC4B4;
+  --teal-bright: #7FF0E1;
+  --amber: #F5A524;
+  --paper: #EEF3F1;
+  --soft: #A9B8B5;
+  --mute: #6F8481;
+
+  --teal-glow: 0 0 12px rgba(43, 196, 180, 0.45);
+  --teal-bright-glow: 0 0 16px rgba(127, 240, 225, 0.55);
+
+  /* Type */
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Roboto Mono', monospace;
+  --mono-track: 0.18em;
+
+  /* Scale (rem at 16px). Display sizes are set in vh on Live. */
+  --size-label: 0.8125rem;
+  --size-body: 1.0625rem;
+  --size-sub: 1.375rem;
+  --size-title: 2rem;
+  --size-hero: 3.25rem;
+
+  /* Space */
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 32px;
+  --gap-7: 48px;
+
+  /* Shape and lines */
+  --radius: 14px;
+  --stroke: 2px;
+  --touch: 56px;
+
+  /* Motion */
+  --dur: 280ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

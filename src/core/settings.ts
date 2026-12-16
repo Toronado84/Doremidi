@@ -1,0 +1,123 @@
+// App settings: defaults, channel roles and validation. Pure, no DOM.
+import type { Accidentals, Naming } from './notes.ts';
+import type { MidiEvent } from './midi-parse.ts';
+
+export interface ChannelMap {
+  bass: number;      // Roland T-8 via Digitakt II MIDI track: the backing root
+  synthS1: number;   // Roland S-1
+  chords: number;    // Hydrasynth via Digitakt MIDI track: backing chords
+  digitone: number;  // Digitone II
+  autoChannel: number; // Digitakt Auto Channel: ignored by default
+  pattern: number;   // Digitakt Program Change on pattern change
+}
+
+export interface Settings {
+  schema: 1;
+  midiInputId: string | null;
+  midiInputName: string | null;
+  channels: ChannelMap;
+  ignoreAutoChannel: boolean;
+  /** 'auto' = every channel that is not a backing/synth channel counts as Alex. */
+  playerChannels: 'auto' | number[];
+  handSplit: number;
+  audioInputId: string | null;
+  audioInputLabel: string | null;
+  naming: Naming;
+  accidentals: Accidentals;
+  sessionMinutes: 10 | 20 | 30;
+  coachDetail: 'short' | 'full';
+  fallbackTempo: number;
+  coachProjectId: string;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  schema: 1,
+  midiInputId: null,
+  midiInputName: null,
+  channels: { bass: 12, synthS1: 13, chords: 14, digitone: 15, autoChannel: 16, pattern: 1 },
+  ignoreAutoChannel: true,
+  playerChannels: 'auto',
+  handSplit: 60,
+  audioInputId: null,
+  audioInputLabel: null,
+  naming: 'scientific',
+  accidentals: 'flat',
+  sessionMinutes: 20,
+  coachDetail: 'short',
+  fallbackTempo: 100,
+  coachProjectId: '',
+};
+
+export type Role = 'player' | 'bass' | 'chords' | 'synth' | 'pattern' | 'ignore' | 'system';
+
+/**
+ * What a channel message means to the app. Roles depend on the message type as
+ * well as the channel: the NV10S transmits on ch 1 by default, the same channel
+ * the Digitakt uses for pattern Program Changes, so a Program Change on the
+ * pattern channel is 'pattern' while notes on it can still be the player.
+ */
+export function roleOf(e: MidiEvent, s: Settings): Role {
+  if (!('ch' in e)) return 'system';
+  const c = s.channels;
+  if (e.kind === 'programChange') return e.ch === c.pattern ? 'pattern' : 'ignore';
+  if (e.ch === c.autoChannel && s.ignoreAutoChannel) return 'ignore';
+  if (e.ch === c.bass) return 'bass';
+  if (e.ch === c.chords) return 'chords';
+  if (e.ch === c.synthS1 || e.ch === c.digitone) return 'synth';
+  if (s.playerChannels === 'auto') return 'player';
+  return s.playerChannels.includes(e.ch) ? 'player' : 'ignore';
+}
+
+const isCh = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 16;
+
+/** Merge stored or imported settings over the defaults, dropping anything invalid. */
+export function normaliseSettings(raw: unknown): Settings {
+  const s: Settings = structuredClone(DEFAULT_SETTINGS);
+  if (!raw || typeof raw !== 'object') return s;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  s.midiInputId = str(r.midiInputId);
+  s.midiInputName = str(r.midiInputName);
+  s.audioInputId = str(r.audioInputId);
+  s.audioInputLabel = str(r.audioInputLabel);
+  if (r.channels && typeof r.channels === 'object') {
+    const ch = r.channels as Record<string, unknown>;
+    for (const k of Object.keys(s.channels) as (keyof ChannelMap)[]) if (isCh(ch[k])) s.channels[k] = ch[k] as number;
+  }
+  if (typeof r.ignoreAutoChannel === 'boolean') s.ignoreAutoChannel = r.ignoreAutoChannel;
+  if (r.playerChannels === 'auto') s.playerChannels = 'auto';
+  else if (Array.isArray(r.playerChannels)) {
+    const list = [...new Set(r.playerChannels.filter(isCh))].sort((a, b) => a - b);
+    s.playerChannels = list.length ? list : 'auto';
+  }
+  if (Number.isInteger(r.handSplit) && (r.handSplit as number) >= 21 && (r.handSplit as number) <= 108) s.handSplit = r.handSplit as number;
+  if (r.naming === 'scientific' || r.naming === 'elektron') s.naming = r.naming;
+  if (r.accidentals === 'flat' || r.accidentals === 'sharp') s.accidentals = r.accidentals;
+  if (r.sessionMinutes === 10 || r.sessionMinutes === 20 || r.sessionMinutes === 30) s.sessionMinutes = r.sessionMinutes;
+  if (r.coachDetail === 'short' || r.coachDetail === 'full') s.coachDetail = r.coachDetail;
+  if (typeof r.fallbackTempo === 'number' && r.fallbackTempo >= 40 && r.fallbackTempo <= 240) s.fallbackTempo = Math.round(r.fallbackTempo);
+  if (typeof r.coachProjectId === 'string') s.coachProjectId = r.coachProjectId.trim().slice(0, 200);
+  return s;
+}
+
+/** Port-name heuristics for the L6max. [T] Android's exact names are untested. */
+export function classifyPort(name: string): 'preferred' | 'avoid' | 'neutral' {
+  const n = name.toLowerCase();
+  if (n.includes('mixer control') || n.includes('l6 editor') || n.includes('for l6')) return 'avoid';
+  if (n.includes('midi i/o port')) return 'preferred';
+  return 'neutral';
+}
+
+export interface PortInfo { id: string; name: string }
+
+/** Pick the input to use: the saved one, else an "MIDI I/O Port", else the first non-avoided port. */
+export function choosePort(ports: PortInfo[], savedId: string | null, savedName: string | null): PortInfo | null {
+  if (!ports.length) return null;
+  return (
+    ports.find((p) => savedId && p.id === savedId) ??
+    ports.find((p) => savedName && p.name === savedName) ??
+    ports.find((p) => classifyPort(p.name) === 'preferred') ??
+    ports.find((p) => classifyPort(p.name) !== 'avoid') ??
+    null
+  );
+}

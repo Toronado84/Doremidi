@@ -1,0 +1,85 @@
+# SECOND EAR — build brief (v1, 16 Dec 2026)
+
+This is the brief SECOND EAR is built from, kept here so every build session works from the same source. Summary of what matters most; the stage table at the bottom is the contract.
+
+## Rules
+1. **Listen-only.** No MIDI output, no SysEx. (A Program Change reaching the L6max can recall its scenes.)
+2. **No book content.** Never copy text, exercises, figures or musical examples from Levine's *The Jazz Piano Book*. Reference chapters by number and title only, plus a page field Alex fills in. All exercises are written from general jazz theory.
+3. **Small and dependable.** Ask before adding any dependency beyond: `idb`, `tonal`, `VexFlow`, `Meyda` (plus Vite and TypeScript). Check and state each licence.
+4. **Phone-first.** Pixel 6 (on the music stand) and Pixel 10, Chrome on Android. Landscape first, portrait usable. Nothing Alex does to *use* the app needs a computer.
+5. **Honest feedback.** Never praise what wasn't measured.
+6. **Mark unknowns** `[T]` in code and README, with a fallback.
+
+## Platform
+PWA, TypeScript, Vite, GitHub Pages (HTTPS), offline after first load. Web MIDI (`sysex:false`), getUserMedia (no echo cancellation, noise suppression or auto gain), Screen Wake Lock, IndexedDB. No backend, no API, no network calls after install. AI coaching goes through Alex's own Claude Project by share or copy-paste. Export/import all progress as one JSON file.
+
+## Rig
+Phone USB-C → Zoom L6max (on AC). MIDI: use the port named after "MIDI I/O Port", never "Mixer Control" or "for L6 Editor". Audio: L6max USB Audio Interface > Stereo mix. Fallback: phone straight into the Kawai NV10S USB to Host.
+
+Channel defaults: 12 T-8 bass (backing root) · 13 S-1 · 14 Hydrasynth (backing chords) · 15 Digitone II · 16 Digitakt auto channel (ignore) · 1 Digitakt Program Change on pattern change · any other channel = the player (NV10S or Launchpad), chosen in Settings.
+
+Clock: Digitakt II master, 24 ppqn, Start/Stop/Continue. If none, on-screen visual metronome. Sustain CC64. Note-on velocity 0 = note-off. No aftertouch from the NV10S. Note names: scientific (60 = C4) plus MIDI number, e.g. `E♭3 (51)`, spelled for the key; Elektron naming (60 = C5) as an option. Diagnostics logs every Program Change with its channel.
+
+## The Ear (Stage 1)
+Pure TS with unit tests. Chord detection (jazz symbols `Dm9`, `G13`, `C∆7`, `Bø7`, `E7♭9`; rootless-aware over the ch 12 bass; 60 ms grouping plus pedal). Voicing type (shell, guide tones, rootless A/B, closed/open with spread, root position/inversion, quartal, sus, upper structure, other). Voice leading (total movement, common tones, 7th → 3rd). Timing vs grid (report ≥ 15 ms; rushing/dragging; swing ratio). Touch (velocity per hand, split default 60). Right-hand lines (chord tone / tension / avoid; strong-beat share; phrase length, rests, range, repeats, runs). Clash check (minor 2nd / major 7th within an octave between parts). Register bands: bass 28-48, chords 52-72, lead 72-88.
+
+## Woodshed (Stage 2+)
+`course.json`: units → skills → drills, each unit linked to Levine chapters by number and title with a page field.
+
+| Unit | Levine chapters | Bridge |
+|---|---|---|
+| 1 | 1 Intervals and Triads; 2 The Major Modes and II-V-I | ii-V-I in Dorian |
+| 2 | 3 Three-Note Voicings | shell stabs |
+| 3 | 4 Sus and Phrygian Chords | Phrygian tension |
+| 4 | 5 Adding Notes to Three-Note Voicings | deep house m9 / m11 |
+| 5 | 6 Tritone Substitution | moving bass under stabs |
+| 6 | 7 Left-Hand Voicings; 8 Altering Notes in Left-Hand Voicings | rootless: the T-8 plays the root |
+| 7 | 9 Scale Theory; 10 Putting Scales to Work; 11 Practicing Scales | first real solos |
+| 8 | 12 So What Chords; 13 Fourth Chords | dub techno stabs |
+| 9 | 14 Upper Structures; 15 Pentatonic Scales | pentatonics = clash-check method |
+| 10 | 16 Voicings, Voicings, Voicings; 21 'Comping | comping and capstone tunes |
+
+Improvisation starts in Unit 1. Unit 1: 7th-chord qualities in 12 keys, root-position ii-V-I in 12 keys, guide tones, the Dorian sound; one then two notes per bar landing on 3rd or 7th. Unit 2: shells 1-3-7 / 1-7-3 alternating through ii-V-I (7th falls to 3rd), 12 keys, 80 → 120 BPM; RH chord tones in 8ths, then guide-tone lines.
+
+Drill types: Build it (time to voice), Strip and rebuild, Move it, Over the loop, Backing loop card (Chord Card, max 4 notes per trig).
+
+Mastery per skill × key, Leitner boxes 1-5: up after accuracy ≥ 90% and median time to voice under target (2.5 s → 1.0 s) on two different days; down after two weak sessions. Unit gate: every skill box ≥ 4 in all 12 keys. Error tags: `wrong_quality`, `wrong_inversion`, `root_in_rootless`, `seventh_not_resolving`, `fifth_crowding`, `rushing`, `dragging`, `swing_too_straight`, `weak_on_strong_beats`, `scale_runs_only`, `no_space_between_phrases`, `range_too_narrow`. Session (10/20/30 min, default 20): warm-up 5, new 10, play 5, close (Win, Fix, Try next, Bridge). Streak counted gently.
+
+## Arc (Stage 5)
+Loop check (density, bands, clashes, harmonic rhythm, loudness, brightness, onset density) → three cards (mutation, B-variation, hold-back). Seven-phase arc: seed → bed → drift → turn → open → peak → release, suggested in Digitakt terms. Alex's rules: phrase in 8/16/32; one element per row; hold one back for the peak; energy by brightness and density; 16 bars of home chord first; one harmonic event per bar; the first change lifts; end on a tail; flag only 32+ bars with nothing moving. Session replay timeline. Capture nudge after 10 minutes. Alex adds his spec files to `docs/` first.
+
+## Voice
+Calm, warm, specific, honest; an older musician generous with the trick then out of the way. Win (measured, with its number), Fix (one, with why in one sentence and what to do), Try next. Point to "Levine Ch n, your page: ___". Cards fit without scrolling. No exclamation-mark praise.
+
+## Screens
+Live, After take (worst bar at half speed, "you played" next to "try"), Progress (circle-of-fifths key rings, unit ladder, streak, trends), Course, Settings, Coach, Diagnostics.
+
+Design "noise in, signal out": tokens in `tokens.css`; Ink #0B1114, Deep #10292C, Line #1F3A3D, Teal #2BC4B4, Teal Bright #7FF0E1, Amber #F5A524 (one focus per screen), Paper #EEF3F1, Soft #A9B8B5, Mute #6F8481. No red, no pure white or black. Note states by colour plus shape (● chord tone, ◎ tension with degree, ✕ wrong in amber, ○ dashed target, small "R" for root from the bass). Space Grotesk 600 display (live chord 18-22% of screen height), Inter body, JetBrains Mono caps for the machine voice. Signature visuals: timing field, key rings, voice-leading threads, signal score. Motion ≤ 300 ms, no looping animation beside text, honour reduce motion. Touch targets ≥ 56 px, main actions reachable from the right edge. Feel check per stage: screenshots at 1080×2400 landscape, contrast 4.5:1 body / 3:1 display, one amber focus.
+
+Chord Card format:
+```
+Key: D Dorian · 124 BPM · 8 bars per chord
+Chord 1  Dm9  F3(53) A3(57) C4(60) E4(64)   bars 1-8
+Machine: Digitakt II MIDI track -> Hydrasynth ch 14
+Moves: (voice leading to the next chord)
+Check: no rubs; chords inside band 52-72; max 4 notes per trig
+```
+
+## Coach and Bridge (Stages 3-4)
+Packets (Take, Session, Week, Arc) headed `SECOND EAR PACKET v1 · <type> · <date> · Unit <n>` and "Please review as my jazz teacher" (or "as my arrangement coach"), sent by Web Share or Copy. Plan block `SECOND-EAR-PLAN v1` + JSON (week_of, focus, unit, warmup, drills, targets, note), pasted back, strictly validated, previewed, applied on confirm; a plan steers practice but cannot mark mastery. "Ask Claude" from any screen: Ask card (2,000-6,000 chars, under 10,000) opened via `https://claude.ai/new?project=<PROJECT_ID>&q=<card>`; fall back to share sheet then Copy and say which route was used. Course map export of skill and drill IDs. Bridge: last voicing → Chord Card with clash and band check; library; share as text.
+
+## Data (IndexedDB)
+`sessions`, `takes`, `mastery`, `errors`, `bridgeCards`, `settings`, `coachLog`, `plans`. Versioned migrations. Export everything as one JSON file.
+
+## Stages
+| Stage | Build | Done when Alex can… |
+|---|---|---|
+| 0 | PWA shell, install, MIDI and audio input selection, Diagnostics | Install on both Pixels. See note names and MIDI numbers from the NV10S (direct) and via the L6max. See clock BPM or "no clock", the audio meter, and Program Changes logged. |
+| 1 | The Ear with unit tests, plus Live | Play chords and see correct jazz symbols, including rootless over the ch 12 bass. Voicing type and timing dots work. |
+| 2 | Woodshed Units 1-2, drills, mastery, After-take replay, Win/Fix/Try, Progress | Complete a 20-minute session. See the heat map change across days. Replay the worst bar at half speed. |
+| 3 | Ask Claude, Coach packets, share/copy, Paste plan, course map | Ask after a take lands in the Coach Project with the card typed in. Week packet → plan back → next warm-up changes. Broken plan rejected clearly. |
+| 4 | Bridge cards | Turn a voicing into a Chord Card and share it. |
+| 5 | Arc mode | Jam, get three loop cards and an arc position, replay the timeline. |
+| 6 | Units 3-10, one per iteration | Each unit passes the Stage 2 checks. |
+
+Each stage ends with a changelog, a test checklist, the `[T]` items found, and the deployed URL. Build stage by stage; don't start the next until Alex confirms the current one works.
