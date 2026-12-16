@@ -1,4 +1,6 @@
-# SECOND EAR — build brief (v1, 16 Dec 2026)
+# SECOND EAR — build brief (v3, 16 Dec 2026)
+
+v2: coach contract (`docs/COACH_PROJECT.md`). v3: Amendment 2, lessons pushed in from Claude (`docs/AMENDMENT_2.md`, wins where it conflicts). Amendment 1 has not reached this repo yet.
 
 This is the brief SECOND EAR is built from, kept here so every build session works from the same source. Summary of what matters most; the stage table at the bottom is the contract.
 
@@ -81,8 +83,19 @@ These override the original brief where they differ. Build Stage 3 to this.
 - **The Project is jazz only.** Arc packets ("as my arrangement coach") are not handled there; to be settled before Stage 5.
 - The course map (Course screen, Stage 2) is the Project's knowledge file: skill and drill IDs must stay stable once published.
 
+## Lessons from Claude (Amendment 2)
+Full text in `docs/AMENDMENT_2.md`. In short:
+- Third block type `SECOND-EAR-LESSON v1` + JSON `{id, title, unit, chapter, minutes, key, tempo, steps[]}`. One importer (Share Target, clipboard banner, paste box) handles REPLY, PLAN and LESSON and shows what it found.
+- Step types: `say`, `chord` (build degree by degree, with sound), `circle`, `progression` (built-in band), `play` (`chord`, `progression`, `improv`, checked by the Ear), `drill`, `listen` (text only), `think` (with "Tell Claude").
+- **The app computes every note** from chord symbols and degrees. Voiced in the chord band (MIDI 52-72) with the shortest voice leading. Note names or MIDI numbers in a block are rejected.
+- Strict validation: ASCII symbols that parse (shown as C∆7, Bø7…), degrees from `1 b3 3 5 b7 7 9 b9 #9 11 #11 13 b13` that exist in the chord, keys, tempo 60-160, ≤ 14 steps, text ≤ 280 chars, known `drill.id`, slug `id`. Any error: one clear line, raw text kept, nothing saved.
+- Preview, then **Save lesson** into a Lessons library (newest first, progress per lesson). Lesson player: one step per screen, mono step counter, thin progress line, Back / Listen / Slower / Skip, landscape first.
+- A permanent small **circle of fifths** on the Live and Lesson screens, expanding on tap.
+- Results update mastery and appear in the next Session packet. **Request a lesson** builds a `lesson-request` packet. Progressions up to 32 bars and 12 distinct chords; never store or show notated melodies.
+- **Sound** (chord builds, the band) comes from the phone through Web Audio. It is never sent as MIDI; the listen-only rule stands.
+
 ## Data (IndexedDB)
-`sessions`, `takes`, `mastery`, `errors`, `bridgeCards`, `settings`, `coachLog`, `plans`. Versioned migrations. Export everything as one JSON file.
+`sessions`, `takes`, `mastery`, `errors`, `bridgeCards`, `settings`, `coachLog`, `plans`, `lessons` (id, raw block, parsed, saved date, progress; added in Stage 3 with a migration). `coachLog` also records lesson imports and requests. Versioned migrations. Export everything as one JSON file.
 
 ## Stages
 | Stage | Build | Done when Alex can… |
@@ -90,8 +103,8 @@ These override the original brief where they differ. Build Stage 3 to this.
 | 0 | PWA shell, install, MIDI and audio input selection, Diagnostics | Install on both Pixels. See note names and MIDI numbers from the NV10S (direct) and via the L6max. See clock BPM or "no clock", the audio meter, and Program Changes logged. |
 | 1 | The Ear with unit tests, plus Live | Play chords and see correct jazz symbols, including rootless over the ch 12 bass. Voicing type and timing dots work. |
 | 2 | Woodshed Units 1-2, drills, mastery, After-take replay, Win/Fix/Try, Progress | Complete a 20-minute session. See the heat map change across days. Replay the worst bar at half speed. |
-| 3 | Ask Claude, Coach packets, share/copy, Paste plan, course map | Ask after a take lands in the Coach Project with the card typed in. Week packet → plan back → next warm-up changes. Broken plan rejected clearly. |
-| 4 | Bridge cards | Turn a voicing into a Chord Card and share it. |
+| 3 | Ask Claude, Coach packets, share/copy, course map. One importer for REPLY, PLAN and LESSON blocks. Lessons library, lesson player (`say`, `chord`, `circle`, `progression`, `play`, `drill`), permanent circle of fifths, Request a lesson | Ask after a take lands in the Coach Project with the card typed in. Week packet → plan back → next warm-up changes. Broken plan rejected clearly. Request a lesson → block back → preview → save → play it through (chord builds, circle lights, band plays, playing checked) → it shows in the next Session packet. A malformed lesson gives a one-line reason and nothing is saved. |
+| 4 | Bridge cards; `listen` and `think` steps with Tell Claude; lesson results in Session packets | Turn a voicing into a Chord Card and share it. Tell Claude from a `think` step. |
 | 5 | Arc mode | Jam, get three loop cards and an arc position, replay the timeline. |
 | 6 | Units 3-10, one per iteration | Each unit passes the Stage 2 checks. |
 

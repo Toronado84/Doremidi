@@ -299,12 +299,11 @@ body[data-route='play'] main { padding-top: var(--gap-3); padding-bottom: var(--
 
 /* The piano: a dark instrument that lights up under the hand. */
 .piano { display: block; width: 100%; height: clamp(110px, 26vh, 220px); overflow: visible; }
-.piano.enter { animation: rise var(--dur) var(--ease); }
-.piano .key .body { transition: fill 160ms var(--ease), stroke 160ms var(--ease); }
+.piano .key .body { transition: fill 90ms linear, stroke 90ms linear; }
 .piano .white .body { fill: url(#restW); stroke: rgba(127, 240, 225, 0.06); stroke-width: 1; }
 .piano .black .body { fill: #0B1114; stroke: #1F3A3D; stroke-width: 1; }
-.piano .halo { fill: var(--teal); opacity: 0; transition: opacity 200ms var(--ease); }
-.piano .mark .dotc, .piano .mark .cross { opacity: 0; transition: opacity 160ms var(--ease); }
+.piano .halo { fill: var(--teal); opacity: 0; transition: opacity 90ms linear; }
+.piano .mark .dotc, .piano .mark .cross { opacity: 0; }
 .piano .deg { font-family: var(--font-mono); font-size: 11px; fill: var(--ink); opacity: 0; font-weight: 600; }
 .piano .cname { font-family: var(--font-mono); font-size: 9px; fill: var(--mute); letter-spacing: 0.08em; }
 .piano .root-r { font-family: var(--font-mono); font-size: 12px; fill: var(--teal); letter-spacing: 0.1em; }

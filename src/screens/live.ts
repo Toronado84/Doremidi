@@ -60,8 +60,7 @@ function threads(lead: VoiceLeading): SVGSVGElement {
 export function mountLive(root: HTMLElement): () => void {
   const acc = () => app.settings.accidentals;
   const o = () => ({ naming: app.settings.naming, accidentals: app.settings.accidentals });
-  const portrait = matchMedia('(orientation: portrait)');
-  const piano = new Piano(portrait.matches ? 10 : 12);
+  const piano = new Piano();
   const field = new TimingField();
 
   const symbol = h('div', { class: 'symbol idle', 'aria-live': 'polite' }, h('span', { class: 'sym' }, h('span', { class: 'sym-root' }, 'Play')));
@@ -190,7 +189,7 @@ export function mountLive(root: HTMLElement): () => void {
       const clash = bass !== null && [1, 11].includes(Math.abs(n - bass) % 12) && Math.abs(n - bass) <= 11;
       return { note: n, state: clash ? 'avoid' : noteRole(context, pitchClass(n)), degree: degreeIn(context, n) };
     });
-    piano.fit(notes.length ? notes : current?.notes ?? []);
+    piano.fit(notes);
     piano.render(lit, context && context.rootFromBass ? context.root : null);
     symbol.classList.toggle('held', notes.length > 0);
     piano.svg.setAttribute('aria-label', notes.length ? `Playing ${notes.map((n) => noteLabel(n, o())).join(', ')}` : 'Keyboard');

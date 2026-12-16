@@ -28,10 +28,8 @@ export class Piano {
   private lo = 0;
   private hi = 0;
   private rootMarker: SVGTextElement | null = null;
-  private minWhite: number;
 
-  constructor(minWhiteKeys = 12) {
-    this.minWhite = minWhiteKeys;
+  constructor() {
     this.svg = el('svg', { class: 'piano', role: 'img', 'aria-label': 'Keyboard' }) as SVGSVGElement;
     this.svg.setAttribute('preserveAspectRatio', 'xMidYMax meet');
     const defs = el('defs', {});
@@ -53,28 +51,21 @@ export class Piano {
         <feGaussianBlur stdDeviation="6"/>
       </filter>`;
     this.svg.append(defs);
-    this.setRange(48, 71);
+    this.setRange(48, 72); // C3 to C5
   }
 
-  /** Make sure [low, high] is visible, padded, at least `minWhite` white keys. */
+  /**
+   * The keyboard stays still. It only grows, by whole octaves, when a note
+   * falls outside it, and never shrinks or re-animates while you play.
+   */
   fit(notes: number[]): void {
     if (!notes.length) return;
-    let lo = Math.min(...notes) - 2;
-    let hi = Math.max(...notes) + 2;
-    while (isBlack(lo)) lo--;
-    while (isBlack(hi)) hi++;
-    const whites = () => { let c = 0; for (let n = lo; n <= hi; n++) if (!isBlack(n)) c++; return c; };
-    let toggle = false;
-    while (whites() < this.minWhite) {
-      if (toggle) { hi++; while (isBlack(hi)) hi++; } else { lo--; while (isBlack(lo)) lo--; }
-      toggle = !toggle;
-    }
-    lo = Math.max(21, lo);
-    hi = Math.min(108, hi);
-    // Only rebuild when the notes leave the current view, or the view is far too wide.
-    const inside = lo >= this.lo && hi <= this.hi;
-    const tooWide = (this.hi - this.lo) - (hi - lo) > 14;
-    if (!inside || tooWide) this.setRange(lo, hi);
+    const lo = Math.min(...notes);
+    const hi = Math.max(...notes);
+    if (lo >= this.lo && hi <= this.hi) return;
+    const newLo = Math.max(21, Math.min(this.lo, lo - (lo % 12)));      // down to a C
+    const newHi = Math.min(108, Math.max(this.hi, hi - (hi % 12) + 12)); // up to the next C
+    this.setRange(newLo, newHi);
   }
 
   private setRange(lo: number, hi: number): void {
@@ -123,9 +114,6 @@ export class Piano {
     this.svg.querySelectorAll('.whites, .blacks').forEach((e) => e.remove());
     this.svg.append(whitesLayer, blacksLayer);
     this.svg.setAttribute('viewBox', `-4 -4 ${x + 6} ${WH + 26}`);
-    this.svg.classList.remove('enter');
-    void this.svg.getBoundingClientRect();
-    this.svg.classList.add('enter');
   }
 
   /** Light the given keys; `rootPc` adds an R under the root when the bass supplies it. */

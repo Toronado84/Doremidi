@@ -76,11 +76,18 @@ tests/       node --test
 | – | NV10S: Bluetooth MIDI on may disable USB MIDI | Diagnostics hints | Turn Bluetooth MIDI off |
 | 7 | Does the Digitakt send Start through the L6max? Clock timing needs a Start to know where beat 1 is | `core/clock.ts` `grid()` | Clock BPM shows "PRESS PLAY"; the app metronome gives a grid |
 | 8 | Is USB MIDI timing from the NV10S tight enough for a 15 ms threshold? | `core/timing.ts` | Threshold is one constant; timing is advice, not a score |
+| 9 | Does SECOND EAR appear in the Claude app's share sheet for a reply's text? | Stage 3 Share Target | Clipboard banner, then paste box |
+| 10 | Is Request a lesson → Claude → block → app smooth on the phone? | Stage 3 | Timed and reported |
+| 11 | Longest lesson block, and does share or clipboard cut it? | Stage 3 importer | Max block size set from the measurement |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 1.1 (16 Dec 2026)
+- The piano stays still. It shows C3 to C5 and only grows by an octave if you play outside it. No more redraw or entrance animation on each chord; only the keys you press light up.
+- Brief v3: Amendment 2 (lessons from Claude) recorded in `docs/AMENDMENT_2.md` and merged into the stage table (Stages 3 and 4).
 
 ### Stage 1 · The Ear (16 Dec 2026)
 - New **Play** screen, now the home screen. Chord symbols in jazz spelling (∆, ø, alt), rootless voicings named over the ch 12 bass, alternate names, the voicing type (shell, rootless A/B, so what, quartal, upper structure…), guide tones, and a one-line theory note with the matching Levine chapter.
