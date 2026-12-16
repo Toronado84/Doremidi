@@ -10,7 +10,7 @@ It is an installable web app (PWA) for Chrome on Android. It is **listen-only**:
 
 Open the deployed URL in Chrome on the phone, then use the menu's **Add to Home screen** (or **Install app**). After the first load it works offline.
 
-- Deployed URL: `https://toronado84.github.io/doremidi/` (once GitHub Pages is switched on, see below)
+- Deployed URL: `https://toronado84.github.io/Doremidi/` (the path is case-sensitive)
 
 ## Build and deploy (computer only)
 
