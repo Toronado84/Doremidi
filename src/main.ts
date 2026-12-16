@@ -36,6 +36,8 @@ function route() {
 
 async function boot() {
   await app.init();
+  (window as unknown as { __booted?: boolean }).__booted = true;
+  document.getElementById('boot-fail')?.remove();
   document.body.append(main, nav);
   window.addEventListener('hashchange', route);
   route();
@@ -59,7 +61,8 @@ function registerServiceWorker() {
       });
     });
   }).catch(() => toast('Offline mode unavailable'));
-  let reloaded = false;
+  // Reload when a new version takes over, but not on the very first install.
+  let reloaded = !navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloaded) return;
     reloaded = true;

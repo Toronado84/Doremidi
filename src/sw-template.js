@@ -1,12 +1,26 @@
 // SECOND EAR service worker. Generated at build time by vite.config.ts:
 // the two placeholders below are replaced with a content hash and the built file list.
-// Cache-first for everything same-origin, so the app runs with no network.
+//
+// - Install fetches every file with cache:'reload', bypassing the HTTP cache.
+//   (GitHub Pages sends max-age=600; without this a new worker could precache
+//   the OLD index.html, whose hashed scripts no longer exist: a black screen.)
+// - The page itself is network-first, so a new deploy is picked up at once;
+//   offline it falls back to the cached copy.
+// - Hashed assets are cache-first.
 const VERSION = __VERSION__;
 const PRECACHE = __PRECACHE__;
 const CACHE = `second-ear-${VERSION}`;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(PRECACHE.map((url) =>
+        fetch(new Request(url, { cache: 'reload' })).then((r) => {
+          if (!r.ok) throw new Error(`${url}: ${r.status}`);
+          return c.put(url, r);
+        }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -25,8 +39,11 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Any page load gets the app shell: routing happens in the hash.
-    event.respondWith(caches.match('./index.html').then((r) => r || fetch(req)));
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((r) => (r.ok ? r : caches.match('./index.html').then((c) => c || r)))
+        .catch(() => caches.match('./index.html')),
+    );
     return;
   }
   event.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req)));
