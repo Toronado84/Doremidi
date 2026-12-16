@@ -68,6 +68,19 @@ Check: no rubs; chords inside band 52-72; max 4 notes per trig
 ## Coach and Bridge (Stages 3-4)
 Packets (Take, Session, Week, Arc) headed `SECOND EAR PACKET v1 · <type> · <date> · Unit <n>` and "Please review as my jazz teacher" (or "as my arrangement coach"), sent by Web Share or Copy. Plan block `SECOND-EAR-PLAN v1` + JSON (week_of, focus, unit, warmup, drills, targets, note), pasted back, strictly validated, previewed, applied on confirm; a plan steers practice but cannot mark mastery. "Ask Claude" from any screen: Ask card (2,000-6,000 chars, under 10,000) opened via `https://claude.ai/new?project=<PROJECT_ID>&q=<card>`; fall back to share sheet then Copy and say which route was used. Course map export of skill and drill IDs. Bridge: last voicing → Chord Card with clash and band check; library; share as text.
 
+### Coach contract v2 (from `docs/COACH_PROJECT.md`, 16 Dec 2026)
+These override the original brief where they differ. Build Stage 3 to this.
+- **Take id in every packet header**, so Claude can echo it back:
+  `SECOND EAR PACKET v1 · <type> · <date> · Unit <n> · take <id>` (id is short and stable, e.g. `t20261216-0931-03`; Week packets have none).
+- **New reply block** for Ask, Take and Session replies, pasted back like the plan:
+  `SECOND-EAR-REPLY v1` + JSON `{take, win, fix, try, why, drill:{id,key,tempo}, note?}`.
+  Validate strictly: known drill id, key, tempo 60-160, each text field ≤ 140 chars. Attach it to the matching take and show it as Win / Fix / Try / Why cards; offer to queue the suggested drill.
+- **Keys** are exactly `C Db D Eb E F Gb G Ab A Bb B` in packets, the course map and both blocks. Parsers may accept `F#`, `C#` etc. and normalise them to flats.
+- **Plan limits:** warm-up 3-6 items, drills 1-3, tempo 60-160.
+- **Find the block anywhere in a pasted reply:** Alex may copy the whole message, so read the last `SECOND-EAR-REPLY v1` or `SECOND-EAR-PLAN v1` block and ignore the chat text and code fences around it.
+- **The Project is jazz only.** Arc packets ("as my arrangement coach") are not handled there; to be settled before Stage 5.
+- The course map (Course screen, Stage 2) is the Project's knowledge file: skill and drill IDs must stay stable once published.
+
 ## Data (IndexedDB)
 `sessions`, `takes`, `mastery`, `errors`, `bridgeCards`, `settings`, `coachLog`, `plans`. Versioned migrations. Export everything as one JSON file.
 
