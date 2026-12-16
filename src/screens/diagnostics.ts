@@ -20,7 +20,7 @@ export function mountDiagnostics(root: HTMLElement): () => void {
       h('li', {}, h('b', {}, 'The right port. '), 'Use the square ', h('b', {}, 'USB to Host'), ' port on the piano (USB-B), not the flat USB to Device port, which is for memory sticks.'),
       h('li', {}, h('b', {}, 'A data cable. '), 'A USB-C to USB-B cable that carries data. Many cables only charge. If you use an adapter, it must be an OTG adapter.'),
       h('li', {}, h('b', {}, 'Bluetooth MIDI off. '), 'On Kawai pianos, Bluetooth MIDI can take over from USB MIDI. Turn it off in the piano’s Bluetooth settings, then unplug and replug the cable. [T]'),
-      h('li', {}, h('b', {}, 'The phone must be the host. '), 'When you plug in, pull down the notifications and tap the USB one. Choose “USB controlled by: This device”, and set “Use USB for” to “No data transfer”, not “MIDI”. (“MIDI” makes the phone behave like a keyboard plugged into a computer: you then see only “USB Peripheral Port”.)'),
+      h('li', {}, h('b', {}, 'The phone must be the host. '), 'If the phone shows it is charging from the piano, the piano is the host and the cable is in the wrong port. In Android’s USB preferences, “USB controlled by” should be “This device”, and “Use USB for” should not be “MIDI”.'),
       h('li', {}, h('b', {}, 'Bluetooth instead. '), 'Chrome cannot pair Bluetooth MIDI itself. Connect the piano with a free helper app such as “MIDI BLE Connect”, then tap Rescan: it should appear here. Expect less precise timing than USB. [T]'),
       h('li', {}, h('b', {}, 'Rescan. '), 'Plug in first, then tap Rescan above. If that fails, swipe the app away and reopen it.'),
       h('li', {}, h('b', {}, 'Second opinion. '), 'Try a free MIDI monitor app from the Play Store. If it also sees nothing, the cable, phone or piano setting is the cause, not this app.'),
@@ -71,7 +71,7 @@ export function mountDiagnostics(root: HTMLElement): () => void {
         : s.ports.every((p) => ['self', 'avoid'].includes(classifyPort(p.name)))
           ? h('p', { class: 'note-amber' },
               s.ports.some((p) => classifyPort(p.name) === 'self')
-                ? 'The phone is acting as a USB device, not hosting the piano, so only its own port shows. Unplug, plug the piano back in, then pull down the notifications: under USB, choose “USB controlled by: This device” and set “Use USB for” to “No data transfer”, not MIDI. Then tap Rescan.'
+                ? 'Only the phone’s own port shows, so the piano is not connected as a MIDI device. Use the square USB to Host port on the piano. If the phone is charging from the piano, the cable is in the wrong port. Then tap Rescan.'
                 : 'Only the mixer control ports are showing. Tap Rescan.')
           : '',
       ...s.ports.filter((p) => p.error).map((p) => h('p', { class: 'dim' }, `${p.name}: ${p.error}`)),
