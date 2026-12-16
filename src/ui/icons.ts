@@ -2,6 +2,8 @@
 const NS = 'http://www.w3.org/2000/svg';
 
 const PATHS: Record<string, string> = {
+  // Three keys, the middle one pressed: Play.
+  play: 'M3 5h18v14H3zM9 5v14M15 5v14M7 5v7h4V5M13 5v7h4V5',
   // A wave settling into a line: Live.
   live: 'M2 12c2-6 4 6 6 0s3-3 4 0 2 0 3 0h7',
   // Pulse trace: Diagnostics.

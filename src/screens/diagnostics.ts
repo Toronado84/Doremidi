@@ -13,21 +13,6 @@ import { connectMidi, setListen, startAudio } from './shared.ts';
 export function mountDiagnostics(root: HTMLElement): () => void {
   const cleanups: (() => void)[] = [];
 
-  // ---------- Kawai checks ----------
-  const kawai = h('details', { class: 'checks' },
-    h('summary', {}, 'Not hearing the Kawai NV10S?'),
-    h('ol', {},
-      h('li', {}, h('b', {}, 'The right port. '), 'Use the square ', h('b', {}, 'USB to Host'), ' port on the piano (USB-B), not the flat USB to Device port, which is for memory sticks.'),
-      h('li', {}, h('b', {}, 'A data cable. '), 'A USB-C to USB-B cable that carries data. Many cables only charge. If you use an adapter, it must be an OTG adapter.'),
-      h('li', {}, h('b', {}, 'Bluetooth MIDI off. '), 'On Kawai pianos, Bluetooth MIDI can take over from USB MIDI. Turn it off in the piano’s Bluetooth settings, then unplug and replug the cable. [T]'),
-      h('li', {}, h('b', {}, 'The phone must be the host. '), 'If the phone shows it is charging from the piano, the piano is the host and the cable is in the wrong port. In Android’s USB preferences, “USB controlled by” should be “This device”, and “Use USB for” should not be “MIDI”.'),
-      h('li', {}, h('b', {}, 'Bluetooth instead. '), 'Chrome cannot pair Bluetooth MIDI itself. Connect the piano with a free helper app such as “MIDI BLE Connect”, then tap Rescan: it should appear here. Expect less precise timing than USB. [T]'),
-      h('li', {}, h('b', {}, 'Rescan. '), 'Plug in first, then tap Rescan above. If that fails, swipe the app away and reopen it.'),
-      h('li', {}, h('b', {}, 'Second opinion. '), 'Try a free MIDI monitor app from the Play Store. If it also sees nothing, the cable, phone or piano setting is the cause, not this app.'),
-      h('li', {}, h('b', {}, 'Channel. '), 'Any channel works except 12 to 16, which belong to the rig. The NV10S sends on channel 1 by default; leave it there.'),
-    ),
-  );
-
   // ---------- MIDI ports ----------
   const portBody = h('div', { class: 'grid' });
   const renderPorts = (s: MidiStatus) => {
@@ -44,7 +29,6 @@ export function mountDiagnostics(root: HTMLElement): () => void {
       );
       return;
     }
-    kawai.open = s.ports.length === 0 || [...app.perPort.values()].every((n) => n === 0);
     const sel = h('select', { 'aria-label': 'Listen to' },
       h('option', { value: '' , selected: s.mode === 'all' }, 'All inputs (recommended)'),
       ...s.ports.map((p) => h('option', { value: p.id, selected: s.mode === 'one' && p.id === s.selectedId }, `Only ${p.name}`)),
@@ -67,7 +51,7 @@ export function mountDiagnostics(root: HTMLElement): () => void {
             }))
         : '',
       !s.ports.length
-        ? h('p', { class: 'note-amber' }, 'No MIDI inputs found. Work through the checks below, then tap Rescan.')
+        ? h('p', { class: 'note-amber' }, 'No MIDI inputs found. Plug the piano’s square USB to Host port into the phone with a data cable, then tap Rescan.')
         : s.ports.every((p) => ['self', 'avoid'].includes(classifyPort(p.name)))
           ? h('p', { class: 'note-amber' },
               s.ports.some((p) => classifyPort(p.name) === 'self')
@@ -225,10 +209,12 @@ export function mountDiagnostics(root: HTMLElement): () => void {
   const clearBtn = h('button', { onclick: () => app.clearLog() }, 'Clear logs');
 
   root.append(
-    h('div', { class: 'eyebrow' }, 'Diagnostics'),
+    h('header', { class: 'page-head' },
+      h('a', { class: 'back', href: '#/settings' }, '← Settings'),
+      h('div', { class: 'eyebrow' }, 'Diagnostics'), h('h1', {}, 'What the phone hears')),
     h('div', { class: 'grid diag' },
       h('div', { class: 'col' },
-        h('section', { class: 'panel rise' }, h('span', { class: 'lbl' }, 'MIDI input'), portBody, kawai),
+        h('section', { class: 'panel rise' }, h('span', { class: 'lbl' }, 'MIDI input'), portBody),
         h('section', { class: 'panel rise' },
           h('span', { class: 'lbl' }, 'Clock · 24 PPQN'), bpm, clockInfo),
         h('section', { class: 'panel rise' },

@@ -69,16 +69,26 @@ tests/       node --test
 | 3 | Does Chrome on Android see the L6max Stereo mix as a stereo input? | `io/audio.ts`, Diagnostics → Audio shows the channel count it really got | Mono analysis (Stage 5 only needs loudness and brightness) |
 | 4 | What does Android call the L6max MIDI ports? | `core/settings.ts` `classifyPort` | Manual choice in Settings, remembered |
 | 5 | Pixel 6 battery drain while hosting USB | `io/battery.ts`, in the Diagnostics report | A charging USB hub later |
-| 6 | Does `claude.ai/new?project=…&q=…` open inside the Project in the Claude app? | Stage 3 | Share sheet, then Copy |
+| 6 | Does `claude.ai/new?project=…&q=…` open inside the Project in the Claude app? The `project` parameter is undocumented. | `core/askcard.ts`, Play → Ask Claude | Share sheet, then Copy |
 | – | Digitakt II Program Change → pattern name (0 = A01, 17 = B02) | `core/format.ts` | Raw program number is always shown |
 | – | Android may give a reconnected port a new id | `io/midi.ts` | Re-match by name |
 | – | Chrome on Android may not notice a USB device plugged in after launch | `io/midi.ts` | Rescan button |
-| – | NV10S: Bluetooth MIDI on may disable USB MIDI | Diagnostics checklist | Turn Bluetooth MIDI off |
+| – | NV10S: Bluetooth MIDI on may disable USB MIDI | Diagnostics hints | Turn Bluetooth MIDI off |
+| 7 | Does the Digitakt send Start through the L6max? Clock timing needs a Start to know where beat 1 is | `core/clock.ts` `grid()` | Clock BPM shows "PRESS PLAY"; the app metronome gives a grid |
+| 8 | Is USB MIDI timing from the NV10S tight enough for a 15 ms threshold? | `core/timing.ts` | Threshold is one constant; timing is advice, not a score |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 1 · The Ear (16 Dec 2026)
+- New **Play** screen, now the home screen. Chord symbols in jazz spelling (∆, ø, alt), rootless voicings named over the ch 12 bass, alternate names, the voicing type (shell, rootless A/B, so what, quartal, upper structure…), guide tones, and a one-line theory note with the matching Levine chapter.
+- A focused piano: only the keys around your hands. Chord tones light teal with their degree, tensions glow as rings, a clash with the bass or an avoid note shows an amber ✕. "R" marks the root when the bass plays it.
+- Progression strip, voice leading drawn as threads (7th → 3rd highlighted), and a timing field against the Digitakt clock or the app metronome (15 ms window).
+- **Ask Claude**: builds a take card (header, question, timing, touch, events) and opens it in your Coach Project, or shares or copies it.
+- Full visual redesign. Navigation is now Play and Settings; Diagnostics moved under Settings, and the troubleshooting checklist is gone (targeted hints remain).
+- Chord engine written in-house rather than adding `tonal`.
 
 ### Stage 0.1 (16 Dec 2026)
 - Listens to all usable MIDI inputs by default; ports are opened explicitly and open errors shown.

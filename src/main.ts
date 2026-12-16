@@ -10,27 +10,32 @@ import { autoConnectMidi } from './screens/shared.ts';
 
 type Mount = (root: HTMLElement) => () => void;
 const ROUTES: Record<string, { label: string; icon: Parameters<typeof icon>[0]; mount: Mount }> = {
-  live: { label: 'Live', icon: 'live', mount: mountLive },
-  diagnostics: { label: 'Diag', icon: 'diag', mount: mountDiagnostics },
+  play: { label: 'Play', icon: 'play', mount: mountLive },
   settings: { label: 'Settings', icon: 'settings', mount: mountSettings },
+  // Reached from Settings, not the rail.
+  diagnostics: { label: 'Diagnostics', icon: 'diag', mount: mountDiagnostics },
 };
+const IN_RAIL = ['play', 'settings'];
+const ALIAS: Record<string, string> = { live: 'play' };
 
 const main = h('main', { id: 'main' });
 const nav = h('nav', { class: 'rail', 'aria-label': 'Screens' },
-  h('span', { class: 'brand' }, 'SECOND EAR'),
+  h('span', { class: 'brand' }, h('b', {}, '2nd'), h('span', {}, 'Ear')),
   h('span', { class: 'spacer' }),
-  Object.entries(ROUTES).map(([id, r]) => h('a', { href: `#/${id}`, 'data-route': id }, icon(r.icon), r.label)),
+  IN_RAIL.map((id) => h('a', { href: `#/${id}`, 'data-route': id }, icon(ROUTES[id].icon), ROUTES[id].label)),
 );
 
 let unmount: (() => void) | null = null;
 function route() {
-  const id = location.hash.replace(/^#\/?/, '') || 'diagnostics';
-  const r = ROUTES[id] ?? ROUTES.diagnostics;
+  const raw = location.hash.replace(/^#\/?/, '') || 'play';
+  const id = ROUTES[ALIAS[raw] ?? raw] ? (ALIAS[raw] ?? raw) : 'play';
+  const r = ROUTES[id];
+  document.body.dataset.route = id;
   unmount?.();
   main.replaceChildren();
   unmount = r.mount(main);
   nav.querySelectorAll('a').forEach((a) =>
-    a.dataset.route === id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    a.dataset.route === (id === 'diagnostics' ? 'settings' : id) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   main.scrollTop = 0;
 }
 

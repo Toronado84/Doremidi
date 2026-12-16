@@ -19,7 +19,9 @@ const ROLE_LABELS: [keyof ChannelMap, string][] = [
 
 export function mountSettings(root: HTMLElement): () => void {
   const body = h('div', { class: 'grid settings' });
-  root.append(h('div', { class: 'eyebrow' }, 'Settings'), body);
+  root.append(
+    h('header', { class: 'page-head' }, h('div', { class: 'eyebrow' }, 'Settings'), h('h1', {}, 'Set the room')),
+    body);
 
   const render = () => {
     const s = app.settings;
@@ -30,6 +32,9 @@ export function mountSettings(root: HTMLElement): () => void {
       namingPanel(s),
       sessionPanel(s),
       dataPanel(),
+      panel('Troubleshooting',
+        h('p', {}, 'Ports, clock, audio levels and a raw MIDI log, for when something is not getting through.'),
+        h('a', { class: 'btn', href: '#/diagnostics' }, 'Open diagnostics →')),
     );
   };
   const off = app.onSettings(render);

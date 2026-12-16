@@ -1,5 +1,7 @@
 // App-wide state: settings, the live MIDI picture, clock and Program Change log.
 import { ClockTracker } from './core/clock.ts';
+import { Ear } from './core/ear.ts';
+import { metronomeGrid, type GridState } from './core/timing.ts';
 import type { TimedMidiEvent } from './core/midi-parse.ts';
 import { classifyPort, roleOf, type Role, type Settings } from './core/settings.ts';
 import { midi } from './io/midi.ts';
@@ -31,11 +33,17 @@ class App {
   /** Messages received per input port (by name), active sensing included. */
   readonly perPort = new Map<string, number>();
   lastPlayerNote: Held | null = null;
+  ear!: Ear;
+  /** On-screen metronome: start time (performance clock) and tempo, or null when off. */
+  metronome: { start: number; bpm: number } | null = null;
+  private flushTimer = 0;
   private listeners = new Set<() => void>();
   private settingsListeners = new Set<(s: Settings) => void>();
 
   async init() {
     this.settings = await loadSettings();
+    this.ear = new Ear({ split: this.settings.handSplit, accidentals: this.settings.accidentals, grid: () => this.grid() });
+    this.onSettings((s) => { this.ear.opts.split = s.handSplit; this.ear.opts.accidentals = s.accidentals; });
     midi.onEvent((e) => this.handle(e));
   }
 
@@ -48,6 +56,17 @@ class App {
   onSettings(fn: (s: Settings) => void): () => void {
     this.settingsListeners.add(fn);
     return () => this.settingsListeners.delete(fn);
+  }
+
+  /** Timing grid: the Digitakt clock when it is running, else the metronome. */
+  grid(): GridState | null {
+    const now = performance.now();
+    return this.clock.grid(now) ?? (this.metronome ? metronomeGrid(this.metronome.start, this.metronome.bpm) : null);
+  }
+
+  setMetronome(on: boolean) {
+    this.metronome = on ? { start: performance.now(), bpm: this.settings.fallbackTempo } : null;
+    this.notify();
   }
 
   /** Called on every MIDI event. Listeners should batch their own rendering. */
@@ -96,6 +115,11 @@ class App {
       case 'stop': this.clock.stop(); break;
     }
     let role = roleOf(e, this.settings);
+    this.ear.push(e, role);
+    if (role === 'player' && e.kind === 'noteOn') {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = window.setTimeout(() => { this.ear.flush(performance.now()); }, 65);
+    }
     // The Kawai sends Program Change on ch 1 when its sound is changed, the same
     // channel as Digitakt pattern changes. Straight from the piano (any port other
     // than the L6max rig port) it is the piano, not a pattern. Through the L6max
