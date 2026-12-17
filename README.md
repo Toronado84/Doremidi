@@ -101,6 +101,14 @@ The **Copy report** button on Diagnostics copies a plain-text summary (ports, cl
 
 ## Changelog
 
+### Stage 3.2 (17 Dec 2026)
+- Lessons:
+  - **↺ Restart** in the player's header goes back to step 1; the done screen has **Restart lesson** too.
+  - **← Back** is now a clear button. It stays on the done screen, where it returns to the last step.
+  - Tap any step dot to jump straight to that step.
+  - The Lessons list has **Restart** beside every lesson that has been started.
+  - A finished lesson opens from step 1; one in progress opens where you left it.
+
 ### Stage 3.1 (17 Dec 2026)
 - Play: long chord names in the Voice leading card (such as G♭7♭9(11) → A♭7♭5♭9) wrap inside the card instead of running into the Time card. Side cards now clip anything wider than themselves.
 

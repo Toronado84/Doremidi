@@ -70,18 +70,23 @@ export interface PlayerOptions {
 export function lessonPlayer(rec: LessonRecord, opts: PlayerOptions): SetApi {
   const L = rec.lesson;
   const acc = keyAcc(L.key);
-  let i = Math.min(rec.step, L.steps.length - 1);
+  // A finished lesson opens from the top; one in progress opens where it was left.
+  let i = rec.finishedAt ? 0 : Math.min(rec.step, L.steps.length - 1);
   let stopStep: (() => void) | null = null;
 
   const counter = h('span', { class: 'chip clock' });
-  const dots = h('div', { class: 'stepdots' }, L.steps.map(() => h('i')));
+  // Each dot is a step: tap one to jump straight to it.
+  const dots = h('div', { class: 'stepdots jump', role: 'group', 'aria-label': 'Steps' },
+    L.steps.map((_, j) => h('button', { class: 'dotbtn', 'aria-label': `Go to step ${j + 1}`, onclick: () => go(j) }, h('i'))));
   const body = h('div', { class: 'lstep' });
-  const back = h('button', { class: 'ghost', onclick: () => go(i - 1) }, 'Back');
+  let atEnd = false;
+  const back = h('button', { class: 'back-btn', onclick: () => go(atEnd ? L.steps.length - 1 : i - 1) }, '← Back');
   const nextBtn = h('button', { class: 'primary', onclick: () => go(i + 1) }, 'Next');
+  const restart = h('button', { class: 'chip', onclick: () => go(0), 'aria-label': 'Restart the lesson from step 1' }, '↺ Restart');
   const el = h('div', { class: 'lesson-player' },
     h('header', { class: 'lp-head' },
       h('div', {}, h('div', { class: 'eyebrow' }, `Lesson · ${L.chapter}`), h('h1', {}, L.title)),
-      h('span', { class: 'spacer' }), counter),
+      h('span', { class: 'spacer' }), restart, counter),
     dots, body,
     h('footer', { class: 'row lp-nav' }, back, h('span', { class: 'spacer' }), nextBtn));
 
@@ -91,10 +96,14 @@ export function lessonPlayer(rec: LessonRecord, opts: PlayerOptions): SetApi {
     band.stop();
     if (n >= L.steps.length) { void setLessonStep(L.id, L.steps.length); finished(); return; }
     i = Math.max(0, n);
+    atEnd = false;
     void setLessonStep(L.id, i);
     counter.textContent = `${i + 1} / ${L.steps.length}`;
-    [...dots.children].forEach((d, j) => d.className = j < i ? 'done' : j === i ? 'now' : '');
+    [...dots.children].forEach((d, j) => { d.className = `dotbtn ${j < i ? 'done' : j === i ? 'now' : ''}`; d.setAttribute('aria-current', String(j === i)); });
     back.disabled = i === 0;
+    back.hidden = false;
+    nextBtn.hidden = false;
+    restart.disabled = i === 0;
     nextBtn.textContent = i === L.steps.length - 1 ? 'Finish' : 'Next';
     const s = L.steps[i];
     const v = renderStep(s);
@@ -106,16 +115,19 @@ export function lessonPlayer(rec: LessonRecord, opts: PlayerOptions): SetApi {
   };
 
   const finished = () => {
-    [...dots.children].forEach((d) => d.className = 'done');
+    atEnd = true;
+    [...dots.children].forEach((d) => { d.className = 'dotbtn done'; d.setAttribute('aria-current', 'false'); });
+    restart.disabled = false;
     counter.textContent = `${L.steps.length} / ${L.steps.length}`;
     body.replaceChildren(h('section', { class: 'card' },
       h('span', { class: 'lbl' }, 'Lesson done'),
       h('p', { class: 'paper' }, `${L.steps.length} steps of “${L.title}”. Play it again any time from Lessons.`),
       h('div', { class: 'row' },
+        h('button', { onclick: () => go(0) }, '↺ Restart lesson'),
         h('button', { onclick: openAsk }, 'Ask Claude'),
         h('span', { class: 'spacer' }),
         h('button', { class: 'primary', onclick: opts.onExit }, opts.embedded ? 'Next block' : 'Done'))));
-    back.hidden = true;
+    back.disabled = false;
     nextBtn.hidden = true;
   };
 
@@ -357,10 +369,15 @@ export function mountLessons(root: HTMLElement, id: string | null): () => void {
       all.length
         ? h('ul', { class: 'lessons' }, all.map((r) => {
           const done = !!r.finishedAt;
-          return h('li', {}, h('a', { class: 'card lesson-card', href: `#/lessons/${r.id}` },
+          const started = done || r.step > 0;
+          return h('li', { class: 'lesson-row' }, h('a', { class: 'card lesson-card', href: `#/lessons/${r.id}` },
             h('span', { class: 'lbl' }, `${r.lesson.chapter} · ${r.lesson.minutes} min · ${keyLabel(r.lesson.key)}`),
             h('b', {}, r.lesson.title),
-            h('span', { class: done ? 'teal mono' : 'dim mono' }, done ? 'Done' : r.step ? `Step ${r.step + 1} of ${r.lesson.steps.length}` : `${r.lesson.steps.length} steps · new`)));
+            h('span', { class: done ? 'teal mono' : 'dim mono' }, done ? 'Done' : r.step ? `Step ${r.step + 1} of ${r.lesson.steps.length}` : `${r.lesson.steps.length} steps · new`)),
+            started ? h('button', { class: 'chip', 'aria-label': `Restart ${r.lesson.title}`, onclick: async () => {
+              await setLessonStep(r.id, 0);
+              location.hash = `#/lessons/${r.id}`;
+            } }, '↺ Restart') : '');
         }))
         : emptyState('No lessons yet. Ask Second Ears for one, then paste or share it here.'),
     );
