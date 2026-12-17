@@ -138,3 +138,22 @@ test('day: a lesson in progress becomes Learn; a plan for this week steers warm-
   const stale = buildDay(m, set, 20, { plan: { ...plan, week_of: '2026-12-07' } }).segments[0].items.map((i) => i.skill);
   assert.ok(!stale.includes('u1.iivi'));
 });
+
+test('graph: builds on and used in', async () => {
+  const { buildGraph, buildsOn, usedIn, tuneId } = await import('../src/core/graph.ts');
+  const [l] = importBlocks(fx('lesson-guide-tones.txt'));
+  assert.ok(l.ok && l.type === 'LESSON');
+  const g = buildGraph([], [l.data]);
+  const on = buildsOn(g, 'lesson:guide-tones-ii-v-i').map((n) => n.id);
+  assert.ok(on.includes('ch:2') && on.includes('u1.guide'));
+  assert.ok(usedIn(g, 'chunk:maj-251').some((n) => n.id === tuneId('Tune Up')));
+  assert.ok(usedIn(g, 'u1.guide').some((n) => n.id === 'lesson:guide-tones-ii-v-i'));
+  for (const x of g.links) assert.ok(g.nodes.has(x.from) && g.nodes.has(x.to));
+});
+
+test('storage: audio never leaves the phone', async () => {
+  const { EXPORTED, STORES, DB_VERSION } = await import('../src/store/db.ts');
+  assert.equal(DB_VERSION, 2);
+  assert.ok(STORES.includes('audioRefs') && !EXPORTED.includes('audioRefs'));
+  for (const s of ['lessons', 'sets', 'songs', 'phrases', 'nodes', 'links', 'monthlyTakes'] as const) assert.ok(EXPORTED.includes(s));
+});

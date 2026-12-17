@@ -5,8 +5,12 @@ import { DEFAULT_SETTINGS, normaliseSettings, type Settings } from '../core/sett
 export const DB_NAME = 'second-ear';
 export const STORES = [
   'sessions', 'takes', 'mastery', 'errors', 'bridgeCards', 'settings', 'coachLog', 'plans',
+  'lessons', 'sets', 'nodes', 'links', 'songs', 'phrases', 'audioRefs', 'monthlyTakes',
 ] as const;
 export type StoreName = (typeof STORES)[number];
+/** Never leave the phone: not exported, not replaced by an import (Amendment 3: audio stays here). */
+export const LOCAL_ONLY: readonly StoreName[] = ['audioRefs'];
+export const EXPORTED = STORES.filter((s) => !LOCAL_ONLY.includes(s));
 
 /**
  * Migrations run in order. Never edit a shipped migration: add a new one.
@@ -23,6 +27,20 @@ const MIGRATIONS: ((db: IDBPDatabase) => void)[] = [
     db.createObjectStore('settings'); // key 'app'
     db.createObjectStore('coachLog', { keyPath: 'id' });
     db.createObjectStore('plans', { keyPath: 'id' });
+  },
+  // v2 (Stage 3, Amendment 3): one material graph. Mastery rows stay where they
+  // are and act as the skill nodes; these stores hold everything else.
+  (db) => {
+    db.createObjectStore('lessons', { keyPath: 'id' });
+    db.createObjectStore('sets', { keyPath: 'weekOf' });
+    db.createObjectStore('nodes', { keyPath: 'id' }).createIndex('kind', 'kind');
+    const links = db.createObjectStore('links', { keyPath: 'id' });
+    links.createIndex('from', 'from');
+    links.createIndex('to', 'to');
+    db.createObjectStore('songs', { keyPath: 'id' });
+    db.createObjectStore('phrases', { keyPath: 'id' }).createIndex('songId', 'songId');
+    db.createObjectStore('audioRefs', { keyPath: 'id' });
+    db.createObjectStore('monthlyTakes', { keyPath: 'id' });
   },
 ];
 export const DB_VERSION = MIGRATIONS.length;
@@ -54,13 +72,13 @@ export interface ExportFile {
   format: 1;
   dbVersion: number;
   exportedAt: string;
-  stores: Record<StoreName, { key?: IDBValidKey; value: unknown }[]>;
+  stores: Partial<Record<StoreName, { key?: IDBValidKey; value: unknown }[]>>;
 }
 
 export async function exportAll(): Promise<ExportFile> {
   const d = await db();
   const stores = {} as ExportFile['stores'];
-  for (const name of STORES) {
+  for (const name of EXPORTED) {
     const tx = d.transaction(name);
     const rows: { key?: IDBValidKey; value: unknown }[] = [];
     let cursor = await tx.store.openCursor();
@@ -83,7 +101,7 @@ export function validateExport(raw: unknown): ExportFile {
     throw new Error('This file comes from a newer version of the app. Update this phone first.');
   if (!f.stores || typeof f.stores !== 'object') throw new Error('The file has no data in it.');
   for (const [name, rows] of Object.entries(f.stores)) {
-    if (!(STORES as readonly string[]).includes(name)) throw new Error(`Unknown section "${name}" in the file.`);
+    if (!(EXPORTED as readonly string[]).includes(name)) throw new Error(`Unknown section "${name}" in the file.`);
     if (!Array.isArray(rows)) throw new Error(`Section "${name}" is damaged.`);
   }
   return f as ExportFile;
@@ -94,8 +112,8 @@ export function validateExport(raw: unknown): ExportFile {
 export async function importAll(file: ExportFile): Promise<void> {
   const here = await loadSettings();
   const d = await db();
-  const tx = d.transaction([...STORES], 'readwrite');
-  for (const name of STORES) {
+  const tx = d.transaction([...EXPORTED], 'readwrite');
+  for (const name of EXPORTED) {
     const store = tx.objectStore(name);
     await store.clear();
     for (const row of file.stores[name] ?? []) {
