@@ -162,3 +162,13 @@ test('coach formats: the doc matches the app', async () => {
   const { coachFormats } = await import('../src/core/formats.ts');
   assert.equal(readFileSync(new URL('../docs/coach-formats.md', import.meta.url), 'utf8'), coachFormats());
 });
+
+test('voicings read each chord in its own quality', async () => {
+  const { fitVoicing } = await import('../src/core/symbols.ts');
+  assert.deepEqual(fitVoicing(parseSymbol('Dm7')!, ['3', '7']), ['b3', 'b7']);
+  assert.deepEqual(fitVoicing(parseSymbol('Cmaj7')!, ['3', '7']), ['3', '7']);
+  assert.equal(fitVoicing(parseSymbol('C')!, ['3', '7']), null);
+  const [g] = importBlocks(fx('lesson-guide-tones.txt'));
+  assert.ok(g.ok && g.type === 'LESSON');
+  for (const s of g.data.steps) if ('warn' in s) assert.equal(s.warn, null);
+});

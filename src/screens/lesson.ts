@@ -6,7 +6,7 @@ import type { Step } from '../core/blocks.ts';
 import { ALL_SKILLS, drillById } from '../core/course.ts';
 import { pcName, pitchClass } from '../core/notes.ts';
 import { ladderTempo, type ItemResult, type PlanItem } from '../core/session.ts';
-import { chordPcs, degreeOf, parseSymbol, pcOfDegree, voiceDegrees, type ParsedChord } from '../core/symbols.ts';
+import { chordPcs, degreeOf, fitVoicing, parseSymbol, pcOfDegree, voiceDegrees, type ParsedChord } from '../core/symbols.ts';
 import { keyAcc, type ChordSpec, type Key, type Quality } from '../core/theory.ts';
 import { metronomeGrid, place } from '../core/timing.ts';
 import { band } from '../io/band.ts';
@@ -47,6 +47,18 @@ function guideDegrees(c: ParsedChord): string[] {
 }
 
 const NOTE_LO = 48, NOTE_HI = 76;
+
+/** The degrees as written, bottom to top, from the octave below middle C. */
+export function stackUp(c: ParsedChord, degrees: string[]): number[] {
+  const out: number[] = [];
+  for (const d of degrees) {
+    const pc = pcOfDegree(c, d);
+    let n = out.length ? out[out.length - 1] + 1 : NOTE_LO;
+    while (((n % 12) + 12) % 12 !== pc) n++;
+    out.push(n);
+  }
+  return out;
+}
 
 export interface PlayerOptions {
   embedded?: boolean;
@@ -134,7 +146,7 @@ export function lessonPlayer(rec: LessonRecord, opts: PlayerOptions): SetApi {
   /** One chord: target keys dashed, Listen, then lights and Resolve when Alex plays it. */
   function chordView(symbol: string, degrees: string[], say: string, goal: string | null): { el: HTMLElement; stop: () => void } {
     const c = parseSymbol(symbol, acc)!;
-    const voiced = voiceDegrees(c, degrees, null, [NOTE_LO, NOTE_HI]).notes;
+    const voiced = stackUp(c, degrees);
     const want = new Set(degrees.map((d) => pcOfDegree(c, d)));
     const piano = new Piano(NOTE_LO, NOTE_HI + 8);
     piano.fit(voiced);
@@ -166,7 +178,7 @@ export function lessonPlayer(rec: LessonRecord, opts: PlayerOptions): SetApi {
     draw();
     const el = h('section', { class: 'lp-chord' },
       h('div', { class: 'symbol' }, parsedSymbolEl(c)),
-      h('div', { class: 'voicing' }, degrees.map((d) => `${d} ${pcName(pcOfDegree(c, d), acc)}`).join(' · ')),
+      h('div', { class: 'voicing degline' }, degrees.map((d) => `${d} ${pcName(pcOfDegree(c, d), acc)}`).join(' · ')),
       h('p', { class: 'say-text' }, say),
       goal ? h('p', { class: 'goal' }, goal) : '',
       h('div', { class: 'row' }, h('button', { onclick: () => band.chord(voiced) }, 'Listen'), status),
@@ -179,7 +191,7 @@ export function lessonPlayer(rec: LessonRecord, opts: PlayerOptions): SetApi {
     const parsed = chords.map((s) => parseSymbol(s, acc)!);
     let prev: number[] | null = null;
     const voiced = parsed.map((c) => {
-      const deg = voicing && voicing.every((d) => c.degrees.includes(d)) ? voicing : guideDegrees(c);
+      const deg = (voicing && fitVoicing(c, voicing)) ?? guideDegrees(c);
       const v = voiceDegrees(c, deg, prev, [NOTE_LO, NOTE_HI]);
       prev = v.notes;
       return { c, deg, notes: v.notes };

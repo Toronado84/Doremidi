@@ -4,7 +4,7 @@
 // On any error: one clear line, nothing saved, the raw text kept.
 import { drillById, skillById } from './course.ts';
 import { isChunkId } from './set.ts';
-import { ALLOWED_DEGREES, hasDegree, isAllowedDegree, parseSymbol } from './symbols.ts';
+import { ALLOWED_DEGREES, fitVoicing, hasDegree, isAllowedDegree, parseSymbol } from './symbols.ts';
 import { KEYS, type Key } from './theory.ts';
 
 export type BlockType = 'REPLY' | 'PLAN' | 'LESSON' | 'SET' | 'SONG';
@@ -279,7 +279,7 @@ function progression(s: Record<string, unknown>, where: string, _bars: boolean) 
   let warn: string | null = null;
   if (s.voicing !== undefined) {
     voicing = degreeList(s.voicing, where, 'voicing');
-    const misses = chords.filter((c) => voicing!.some((d) => !hasDegree(parseSymbol(c)!, d)));
+    const misses = chords.filter((c) => !fitVoicing(parseSymbol(c)!, voicing!));
     if (misses.length) warn = `${voicing.join('-')} does not fit ${[...new Set(misses)].slice(0, 3).map((c) => parseSymbol(c)!.display).join(', ')}; the app voices those its own way.`;
   }
   return { chords, voicing, warn };

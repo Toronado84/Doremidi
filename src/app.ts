@@ -149,10 +149,13 @@ class App {
   }
 
   private trackPlayer(e: TimedMidiEvent) {
-    if (e.kind === 'noteOn' || e.kind === 'noteOff') {
-      const raw = { on: e.kind === 'noteOn', note: e.note, vel: e.kind === 'noteOn' ? e.vel : 0, t: e.t };
-      this.noteListeners.forEach((fn) => fn(raw));
-    }
+    // Listeners run after held/pedalled are updated, so they see the note they were told about.
+    queueMicrotask(() => {
+      if (e.kind === 'noteOn' || e.kind === 'noteOff') {
+        const raw = { on: e.kind === 'noteOn', note: e.note, vel: e.kind === 'noteOn' ? e.vel : 0, t: e.t };
+        this.noteListeners.forEach((fn) => fn(raw));
+      }
+    });
     if (e.kind === 'noteOn') {
       const h = { note: e.note, ch: e.ch, vel: e.vel, t: e.t };
       this.held.set(e.note, h);

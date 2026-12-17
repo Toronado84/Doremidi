@@ -150,3 +150,21 @@ export function defaultDegrees(c: ParsedChord): string[] {
   const out = [...pick, ...keepFifth].slice(0, 4);
   return out.length >= 2 ? out : c.degrees.slice(0, 4);
 }
+
+/**
+ * A voicing degree read against one chord of a progression: "3" means the
+ * chord's own third (♭3 on a minor chord), "7" its seventh, and so on.
+ * Null when the chord has nothing in that slot.
+ */
+const SLOTS: Record<string, string[]> = {
+  '1': ['1'], '3': ['3', 'b3'], 'b3': ['b3', '3'], '5': ['5', 'b5', '#5'], '7': ['7', 'b7'], 'b7': ['b7', '7'],
+  '9': ['9', 'b9', '#9'], 'b9': ['b9'], '#9': ['#9'], '11': ['11', '#11'], '#11': ['#11'], '13': ['13', 'b13'], 'b13': ['b13'],
+};
+export function fitDegree(c: ParsedChord, d: string): string | null {
+  return (SLOTS[d] ?? [d]).find((x) => c.degrees.includes(x)) ?? null;
+}
+/** The voicing fitted to a chord, or null if any slot is missing. */
+export function fitVoicing(c: ParsedChord, voicing: string[]): string[] | null {
+  const out = voicing.map((d) => fitDegree(c, d));
+  return out.every(Boolean) ? (out as string[]) : null;
+}

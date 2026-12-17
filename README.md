@@ -2,9 +2,9 @@
 
 A personal practice and composition coach that listens to a piano and synth rig over USB (MIDI and audio). Two modes: **Woodshed** (jazz piano, following the chapter order of Mark Levine's *The Jazz Piano Book*) and **Arc** (synth loops into finished tracks).
 
-It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
+Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 0** (PWA shell, MIDI and audio input, Diagnostics). The build brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 3** (Today and the weekly Set, sessions built from it, lessons from Second Ears, Design System v2). The build brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -43,10 +43,11 @@ No framework: there are a handful of screens, and live views redraw with `reques
 
 ```
 src/
-  core/      pure logic, unit-tested: notes, MIDI parsing, clock, settings and channel roles, formatting
+  core/      pure logic, unit-tested: notes, MIDI parsing, clock, settings and channel roles, formatting,
+             chord symbols, chunks, the weekly Set, the block importer, the day planner, the material graph
   io/        browser APIs: Web MIDI (listen-only), audio input and meter, wake lock, battery
   store/     IndexedDB: versioned migrations, export/import
-  screens/   Live (Stage 0 version), Diagnostics, Settings
+  screens/   Today, Play, Woodshed (course map and session runner), Lessons, Onboarding, Progress, Settings, Diagnostics
   styles/    tokens.css (the design system), app.css
   sw-template.js   service worker; vite.config.ts fills in the precache list
 tests/       node --test
@@ -59,6 +60,10 @@ tests/       node --test
 - **Kawai NV10S.** Sustain (CC64, half-pedal values treated as down at 64+) and sostenuto (CC66) both keep notes sounding. A Program Change straight from the piano (changing its sound) is labelled "from the piano", not a Digitakt pattern change; through the L6max the two cannot be told apart.
 - **Channel roles depend on the message type.** The NV10S sends on channel 1 by default, the same channel the Digitakt uses for pattern Program Changes. Notes on ch 1 count as the player; a Program Change on ch 1 counts as a pattern change.
 - **Export/import** moves all progress between phones as one JSON file. Each phone keeps its own MIDI and audio input choice.
+- **Never notes from Claude.** Lesson blocks name chord symbols and degrees only. A step carrying `notes`, `midi`, `note_names` or `pitches` is refused, and every degree must belong to its chord. The app works out the notes (`core/symbols.ts`).
+- **No melodies, no recordings out.** The app stores chord symbols, form and Alex's own MIDI. The `audioRefs` store never leaves the phone: it is left out of exports and imports (`store/db.ts`, tested).
+- **No book content.** Chapters are referenced by number and title, with Alex's own page number. Tunes are titles only.
+- **Strict type scale.** 12 / 14 / 17 / 22 / 32 / 56 / 112 px, as tokens; no drop shadows (a teal glow on active elements and a 1 px inner highlight on cards).
 
 ## Untested hardware behaviour `[T]`
 
@@ -86,11 +91,58 @@ tests/       node --test
 | 16 | View Transitions API in the Pixels' Chrome | Stage 3 | Cross-fade |
 | 17 | Map frame rate with 300+ nodes on the Pixel 6 | Stage 7 | Fewer nodes drawn; clusters |
 | 18 | Web Audio (band plus a recording) alongside Web MIDI without glitches | Stages 4 and 6 | Band thinned while a recording plays |
+| 19 | Tap calibration: do taps (screen or piano) give a stable offset on the Pixels, and does it make loop timing read right? | Onboarding step 2 → `settings.latencyMs`, added to the band grid | Settings → Calibrate again; the offset can be zeroed |
+| 20 | Clipboard read permission in Chrome on Android, for the "block on the clipboard" banner | `screens/today.ts` | The Import button with a paste box |
+| 21 | 60 fps on the Pixel 6 during playback. Headless Chromium measured 60 fps (longest frame 17 ms) with a 4× CPU throttle; the phone itself is unmeasured | Diagnostics → Frame rate, or `?fps` on any screen | Grain off, fewer glows |
+| 22 | Haptic ticks (`navigator.vibrate`) on the Pixel 10 | Settings → Haptics (off by default) | None needed |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 3 · Today, the Set, Design System v2 (17 Dec 2026)
+- **Today** is the home screen. It shows:
+  - this week's **Set** as five tiles joined by a teal thread: Chapter · Tune · Chunk · Phrase · Keys. Tap a tile to see or swap it (chunk, key pair);
+  - **Start session**, at 2, 10, 20 or 30 minutes, with the blocks listed underneath;
+  - the last line from Second Ears, a small key ring for the week's chunk, and the days practised this week.
+- **Weekly Set**: proposed from mastery each Monday. The keys walk round the cycle of fourths, two a week. The chunk is the least practised of the unit's chunks in those keys. Second Ears can send one (`SECOND-EAR-SET v1`), and Alex can swap any piece.
+- **Sessions built from the Set**:
+  - Warm-up: the four qualities in both keys, plus two spaced reviews, or the coach's plan when it is for this week.
+  - Learn: the next lesson step, else the newest chord skill in the week's keys.
+  - Language: a target-note loop over the chunk in the first key.
+  - Play: the chunk in the second key at ladder tempo.
+  - Close.
+  - **Two-minute day**: one warm-up item and Daily Play. Daily Play is judged but never moves a box.
+  - Loop results also count toward the chunk in that key (`chunk:<id>|<key>`).
+- **Chunk library seed**: 8 chunks written as degrees of the key: major and minor ii-V-I, turnaround, iii-vi-ii-V, backdoor, tritone sub, the last four bars of a blues, and a Dorian vamp. The band plays two-chord bars.
+- **Importer**: one sheet reads REPLY, PLAN, LESSON and SET blocks from a pasted or shared reply. It shows what it found and saves only when Alex confirms. Errors are one plain line. SONG blocks are recognised and held for Stage 4. Sources: the paste box, the share sheet (Share Target), and a clipboard banner when Chrome already allows it.
+- **Lessons**: a library, and a player for every step type (say, think, chord, circle, progression, play chord, progression or improv, drill, listen).
+  - Targets show as dashed keys.
+  - When the chord lands, **Resolve** runs and the player reports the time taken.
+  - Improv reports the share of notes that were chord tones, and nothing more.
+  - In a session, lesson drills count toward boxes.
+  - A voicing written as `3 7` means each chord's own third and seventh.
+- **Circle of fifths** on the Play screen (the last four roots, threaded) and in lesson circle steps. It is hidden on short landscape phones to keep the keys on screen.
+- **Design System v2**:
+  - surfaces: Ink with a Deep lift, cards in Deep with a 1 px Line border and an inner highlight; radii 20 / 14 / 999;
+  - static 2.5% grain, off with reduced motion or a low battery; no drop shadows, a teal glow on active elements;
+  - strict type scale 12 / 14 / 17 / 22 / 32 / 56 / 112; superscript extensions at 60% on the cap line;
+  - signature motion: **Resolve** (notes snap onto their keys and a thin teal line draws through them), **the thread** (draws left to right) and **Breath** (the first chord swells on count-in beats only);
+  - View Transitions between screens, with a fade as fallback; designed empty states.
+- **Onboarding**, 4 skippable screens: Connect, **Calibrate** (tap along with 12 clicks; the median offset joins the band's latency), see Resolve, and choose the first Set.
+- **Stand mode**: bigger type, fewer elements, the screen kept on.
+- **Feel**: haptics and a UI sound on Resolve. Both are off by default.
+- **Frame-rate readout** in Diagnostics, or on every screen with `?fps`.
+- **Every Ask card carries the Set.** Settings → **Copy block formats** copies `docs/coach-formats.md`, with every ID, for the Second Ears instructions.
+- **Storage v2**: new stores for lessons, sets, nodes, links, songs, phrases, audioRefs and monthlyTakes. Mastery rows stay as the skill nodes. The material graph gives "Builds on" and "Used in" on the chunk and tune sheets.
+- **Fixed**: note listeners ran before the app updated which keys were held, so screens that drew from the held keys were one note behind. This affected the loop piano in Stage 2.
+- Tests: 72 (was 57). Covered:
+  - symbols, chunks, the Set, the day planner, the graph;
+  - storage privacy;
+  - 3 good and 2 bad lesson fixtures, refusal of note numbers, and the SET, REPLY and PLAN blocks;
+  - coach formats, kept in step with the doc.
+- Recording: `docs/stage3-resolve-thread.mp4` (10 s). Screens: `docs/stage3-portrait.png`, `docs/stage3-landscape.png`.
 
 ### Brief v4 (17 Dec 2026)
 - Amendment 3 recorded in `docs/AMENDMENT_3.md` and merged into `docs/BRIEF.md`: the weekly Set, the material graph, Today, Songs, the chunk library, Language, Voice, Design System v2, and a new stage table from Stage 3 on.

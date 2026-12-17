@@ -55,7 +55,7 @@ export class Circle {
       // A chord, pulled toward the centre so neighbours still read as a curve.
       const path = el('path', {
         class: 'thread-line c5-thread', pathLength: 1,
-        d: `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1 + x2) * 0.3).toFixed(1)} ${((y1 + y2) * 0.3).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+        d: `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1 + x2) * 0.42).toFixed(1)} ${((y1 + y2) * 0.42).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
         style: `animation-delay:${i * 120}ms`,
       });
       this.threadLayer.append(path);

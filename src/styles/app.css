@@ -676,7 +676,7 @@ body[data-route='today'] .symbol, body[data-route='lessons'] .lp-chord .symbol {
 .thread svg { display: block; width: 100%; height: 2px; overflow: visible; }
 .thread line { stroke: var(--teal); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0.7; }
 .tile {
-  position: relative; z-index: 1; display: grid; align-content: start; gap: var(--gap-1); text-align: left;
+  position: relative; z-index: 1; display: grid; align-content: start; justify-content: stretch; justify-items: start; gap: var(--gap-1); text-align: left;
   min-height: 112px; padding: var(--gap-3) var(--gap-4); border-radius: var(--radius-card);
   background: var(--deep); border: 1px solid var(--line); box-shadow: var(--hi);
   text-transform: none; letter-spacing: 0; font-family: var(--font-body); color: var(--soft);
@@ -841,3 +841,8 @@ html.stand .piano { max-height: none; }
 .play .circle-card .circle5 { max-width: 150px; margin: 0 auto; }
 @media (orientation: portrait) { .play .side .circle-card { grid-column: 1 / -1; } }
 @media (orientation: landscape) and (max-height: 520px) { .play .circle-card { display: none; } }
+
+.onboarding > footer { position: sticky; bottom: 0; padding: var(--gap-2) 0; background: linear-gradient(transparent, var(--ink) 40%); }
+/* Degrees keep their case: b3 is not B3. */
+.degline, .goal { text-transform: none; }
+.degline { letter-spacing: 0.08em; }

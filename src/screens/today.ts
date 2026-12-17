@@ -65,7 +65,7 @@ export function mountToday(root: HTMLElement): () => void {
     const tiles = h('div', { class: 'tiles' },
       h('div', { class: 'thread', 'aria-hidden': 'true' }),
       tile('Chapter', `Ch ${set.chapter}`, chap ? `${chap.title}${page ? ` · p.${page}` : ''}` : '', () => { location.hash = '#/woodshed'; }),
-      tile('Tune', set.tune?.title ?? '—', set.tune?.songId ? 'chart' : 'heard in', () => tuneSheet(set)),
+      tile('Tune', set.tune?.title ?? '—', set.tune?.songId ? 'chart' : 'listen for the chunk', () => tuneSheet(set)),
       tile('Chunk', ch.name, numerals(ch).join(' | '), () => chunkSheet(m, set, () => void home())),
       tile('Phrase', set.phrase ? 'By ear' : '—', set.phrase ?? 'none yet', () => phraseSheet(set)),
       tile('Keys', set.keys.map(keyLabel).join(' · '), 'this week', () => keysSheet(set, () => void home())),
