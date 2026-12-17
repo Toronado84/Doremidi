@@ -62,7 +62,7 @@ test('7th falls to the 3rd through shells', () => {
 });
 
 const at = (bar: number, beat: number): Placement => ({ offsetMs: 4, bar, beat, sub: 0, strong: true, phase: 0 });
-const loopChord = (bar: number) => (bar < 2 ? null : [Dm7, G7, C, C][(bar - 2) % 4]);
+const loopChord = (bar: number, _beat: number) => (bar < 2 ? null : [Dm7, G7, C, C][(bar - 2) % 4]);
 
 test('scoreLoop: landing on 3rds and 7ths', () => {
   const notes: LoopNote[] = [

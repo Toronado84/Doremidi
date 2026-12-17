@@ -1,0 +1,24 @@
+Here's this week's lesson. Tap Import in the app.
+
+```
+SECOND-EAR-LESSON v1
+{
+  "id": "guide-tones-ii-v-i",
+  "title": "Guide tones through a ii-V-I",
+  "unit": 1,
+  "chapter": "Levine Ch 2 · The Major Modes and II-V-I",
+  "minutes": 10,
+  "key": "C",
+  "tempo": 80,
+  "steps": [
+    { "t": "say", "text": "The 3rd and 7th tell you a chord's quality. Two notes are enough to hear the whole ii-V-I." },
+    { "t": "chord", "symbol": "Dm7", "build": ["b3", "b7"], "say": "Just the b3 and b7 of Dm7: F and C." },
+    { "t": "chord", "symbol": "G7", "build": ["3", "b7"], "say": "The 7th of Dm7 falls a half step to become the 3rd of G7." },
+    { "t": "chord", "symbol": "Cmaj7", "build": ["3", "7"], "say": "And again: the 7th of G7 falls to the 3rd of Cmaj7." },
+    { "t": "progression", "chords": ["Dm7", "G7", "Cmaj7"], "bars": [1, 1, 2], "voicing": ["3", "7"], "say": "Hear the two lines move: one voice steps down, the other holds." },
+    { "t": "play", "kind": "progression", "chords": ["Dm7", "G7", "Cmaj7"], "voicing": ["3", "7"], "goal": "Play only the 3rd and 7th of each chord, moving as little as you can.", "say": "Your turn, slowly." },
+    { "t": "drill", "id": "u1.guide.move", "keys": ["C", "F"], "tempo": 80 },
+    { "t": "think", "text": "Which voice moved each time, and which stayed put?" }
+  ]
+}
+```

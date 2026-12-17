@@ -1,0 +1,10 @@
+SECOND-EAR-LESSON v1
+{"id":"dominant-colours-by-ear","title":"Dominant colours by ear","unit":1,"chapter":"Ch 1","minutes":6,"key":"Bb","tempo":70,
+"steps":[
+ {"t":"say","text":"Three dominants with different tensions. Listen first, then name what you hear."},
+ {"t":"chord","symbol":"F7b9","build":["3","b7","b9"],"say":"Dark and tight: the b9."},
+ {"t":"chord","symbol":"F7#11","build":["3","b7","#11"],"say":"Bright and floating: the #11."},
+ {"t":"chord","symbol":"F13","build":["3","b7","13"],"say":"Sweet and open: the 13."},
+ {"t":"play","kind":"improv","chords":["F7","Bbmaj7"],"goal":"Pick one colour for the F7 and resolve it.","say":"Play it your way."},
+ {"t":"think","text":"Which colour would suit a ballad, and which a burner?"}
+]}

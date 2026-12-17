@@ -1,0 +1,11 @@
+SECOND-EAR-LESSON v1
+{"id":"shells-1-3-7","title":"Shells: root, 3rd, 7th","unit":2,"chapter":"Levine Ch 3 · Shell voicings","minutes":8,"key":"F","tempo":72,
+"steps":[
+ {"t":"say","text":"A shell is root, 3rd and 7th. The 5th adds little, so leave it out."},
+ {"t":"chord","symbol":"Gm7","build":["1","b3","b7"],"say":"Root, b3, b7."},
+ {"t":"chord","symbol":"C7","build":["1","b7","3"],"say":"Root, b7, 3: the top voice steps down from the last chord."},
+ {"t":"circle","show":["F","Bb","Eb"],"arrows":true,"say":"Each ii-V-I moves a fourth: round the circle."},
+ {"t":"play","kind":"chord","chord":"Fmaj7","degrees":["1","3","7"],"goal":"Root, 3rd, 7th, nothing else.","say":"Land on the I chord."},
+ {"t":"drill","id":"u2.shells.move","keys":["F","Bb"],"tempo":72},
+ {"t":"listen","items":[{"artist":"Bud Powell","title":"Bouncing with Bud","why":"Listen to the left hand: mostly two or three note shells."}]}
+]}

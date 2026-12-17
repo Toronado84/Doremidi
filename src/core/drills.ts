@@ -124,17 +124,18 @@ const isGuide = (c: ChordSpec, pc: number) => {
 };
 
 /**
- * Score loop bars. `chordAt(bar)` gives the chord for a bar number (1-based
- * from the band's start) or null for the count-in.
+ * Score loop bars. `chordAt(bar, beat)` gives the chord sounding at a bar
+ * (1-based from the band's start) and beat, or null for the count-in.
  */
-export function scoreLoop(goal: LoopGoal, notes: LoopNote[], bars: number[], chordAt: (bar: number) => ChordSpec | null, acc: Accidentals): LoopResult {
+export function scoreLoop(goal: LoopGoal, notes: LoopNote[], bars: number[], chordAt: (bar: number, beat: number) => ChordSpec | null, acc: Accidentals): LoopResult {
   const rh = notes.filter((n) => n.hand === 'rh');
   const judged: Placement[] = [];
   const out: BarResult[] = [];
   let prevLanding: number | null = null;
   for (const bar of bars) {
-    const chord = chordAt(bar);
+    const chord = chordAt(bar, 1);
     if (!chord) continue;
+    const at3 = chordAt(bar, 3) ?? chord;
     const inBar = rh.filter((n) => n.place.bar === bar);
     const played = inBar.map((n) => n.note);
     const onBeat = (beat: number) => inBar.find((n) => n.place.beat === beat && n.place.sub === 0) ?? null;
@@ -155,12 +156,12 @@ export function scoreLoop(goal: LoopGoal, notes: LoopNote[], bars: number[], cho
       const b = onBeat(3);
       for (const n of [a, b]) if (n) judged.push(n.place);
       landing = a?.note ?? null;
-      ok = !!a && !!b && isGuide(chord, pitchClass(a.note)) && isGuide(chord, pitchClass(b.note));
+      ok = !!a && !!b && isGuide(chord, pitchClass(a.note)) && isGuide(at3, pitchClass(b.note));
       why = ok ? '' : !a || !b ? `missed beat ${!a ? 1 : 3}` : 'not a 3rd or 7th on every target beat';
     } else {
       const strong = inBar.filter((n) => n.place.strong);
       strong.forEach((n) => judged.push(n.place));
-      const good = strong.filter((n) => degreeOfPc(chord, pitchClass(n.note)) !== null).length;
+      const good = strong.filter((n) => degreeOfPc(chordAt(bar, n.place.beat) ?? chord, pitchClass(n.note)) !== null).length;
       ok = strong.length >= 2 && good / strong.length >= 0.75;
       landing = strong[0]?.note ?? null;
       why = ok ? '' : strong.length < 2 ? 'too few notes on the beats' : `${strong.length - good} of ${strong.length} beats off the chord`;
