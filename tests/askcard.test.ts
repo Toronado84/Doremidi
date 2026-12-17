@@ -43,3 +43,14 @@ test('claude link carries the project when set', () => {
   assert.match(claudeLink('hi there', 'abc'), /^https:\/\/claude\.ai\/new\?project=abc&q=hi%20there$/);
   assert.equal(claudeLink('x', ''), 'https://claude.ai/new?q=x');
 });
+
+import { parseProjectId } from '../src/core/askcard.ts';
+
+test('parseProjectId reads a pasted Project link or a bare id', () => {
+  const id = '0f3c2a1b-4d5e-6f70-8a9b-c0d1e2f3a4b5';
+  assert.equal(parseProjectId(`https://claude.ai/project/${id}`), id);
+  assert.equal(parseProjectId(`  https://claude.ai/project/${id.toUpperCase()}?tab=chats `), id);
+  assert.equal(parseProjectId(id), id);
+  assert.equal(parseProjectId('Second Ears'), '');
+  assert.equal(parseProjectId(''), '');
+});

@@ -1,6 +1,7 @@
 // Settings: inputs, channel map, player channels, naming, session, export/import.
 import { app } from '../app.ts';
 import { noteLabel } from '../core/notes.ts';
+import { parseProjectId } from '../core/askcard.ts';
 import { DEFAULT_SETTINGS, type ChannelMap, type Settings } from '../core/settings.ts';
 import { midi } from '../io/midi.ts';
 import { audio } from '../io/audio.ts';
@@ -152,13 +153,18 @@ function namingPanel(s: Settings) {
 }
 
 function sessionPanel(s: Settings) {
-  const pid = h('input', { type: 'text', value: s.coachProjectId, placeholder: 'from the Project URL', autocomplete: 'off', spellcheck: 'false' });
-  pid.addEventListener('change', () => void app.updateSettings({ coachProjectId: pid.value.trim() }));
+  const pid = h('input', { type: 'text', value: s.coachProjectId, placeholder: 'Paste the Second Ears link', autocomplete: 'off', spellcheck: 'false', inputmode: 'url' });
+  pid.addEventListener('change', () => {
+    const id = parseProjectId(pid.value);
+    if (pid.value.trim() && !id) { toast('No Project found in that link'); pid.value = s.coachProjectId; return; }
+    void app.updateSettings({ coachProjectId: id });
+    toast(id ? 'Second Ears linked' : 'Project link removed');
+  });
   return panel('Practice',
     field('Session length', seg(s.sessionMinutes, [[10, '10 min'], [20, '20 min'], [30, '30 min']], (v) => void app.updateSettings({ sessionMinutes: v }))),
     field('Coach packet detail', seg(s.coachDetail, [['short', 'Short'], ['full', 'Full']], (v) => void app.updateSettings({ coachDetail: v }))),
     field('Tempo with no clock', numberInput(s.fallbackTempo, 40, 240, (v) => void app.updateSettings({ fallbackTempo: v })), 'BPM for the visual metronome.'),
-    field('Coach Project ID', pid, 'Used by “Ask Claude” from Stage 3.'),
+    field('Second Ears Project', pid, 'Ask Claude opens this Project. In Chrome, open the Second Ears Project at claude.ai, copy the address and paste it here.'),
   );
 }
 

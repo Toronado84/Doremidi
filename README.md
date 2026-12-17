@@ -85,6 +85,10 @@ The **Copy report** button on Diagnostics copies a plain-text summary (ports, cl
 
 ## Changelog
 
+### Stage 1.2 (17 Dec 2026)
+- Ask Claude goes to the **Second Ears** Project: paste the Project's address (from claude.ai in Chrome) once, in Settings or right in the Ask sheet. The app pulls the id out of the link. The card is also copied before Claude opens, so it is one paste away if the link doesn't type it in [T 6].
+- The Ask sheet stays above the phone keyboard (`interactive-widget=resizes-content`, plus a visual-viewport fallback) and no longer pops the keyboard open by itself.
+
 ### Stage 1.1 (16 Dec 2026)
 - The piano stays still. It shows C3 to C5 and only grows by an octave if you play outside it. No more redraw or entrance animation on each chord; only the keys you press light up.
 - Brief v3: Amendment 2 (lessons from Claude) recorded in `docs/AMENDMENT_2.md` and merged into the stage table (Stages 3 and 4).

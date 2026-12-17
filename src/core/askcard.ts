@@ -99,6 +99,20 @@ export function buildAskCard(take: Take | null, ctx: AskContext): string {
 }
 
 /** https://claude.ai/new?q=… with the Project when an ID is set. [T] `project` is undocumented. */
+/**
+ * Pull the Project id out of whatever Alex pastes: the full Project link
+ * (https://claude.ai/project/<id>), a link with extra parts, or the bare id.
+ * Returns '' when no id is found.
+ */
+export function parseProjectId(input: string): string {
+  const t = input.trim();
+  const uuid = t.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  if (uuid) return uuid[0].toLowerCase();
+  const path = t.match(/project\/([A-Za-z0-9_-]{6,})/);
+  if (path) return path[1];
+  return /^[A-Za-z0-9_-]{6,}$/.test(t) ? t : '';
+}
+
 export function claudeLink(card: string, projectId: string): string {
   const q = encodeURIComponent(card);
   return projectId.trim() ? `https://claude.ai/new?project=${encodeURIComponent(projectId.trim())}&q=${q}` : `https://claude.ai/new?q=${q}`;

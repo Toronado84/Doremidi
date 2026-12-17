@@ -1,7 +1,7 @@
 // "Ask Claude": a bottom sheet with an optional question, a preview of the Ask
 // card, and three routes: open in the Coach Project, the share sheet, or copy.
 import { app } from '../app.ts';
-import { buildAskCard, claudeLink } from '../core/askcard.ts';
+import { buildAskCard, claudeLink, parseProjectId } from '../core/askcard.ts';
 import { noteText } from '../core/notes.ts';
 import { midi } from '../io/midi.ts';
 import { h, toast } from './dom.ts';
@@ -44,23 +44,45 @@ export function openAsk(): void {
   const close = () => {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', close);
+    window.visualViewport?.removeEventListener('resize', lift);
+    window.visualViewport?.removeEventListener('scroll', lift);
     sheet.classList.add('out');
     scrim.classList.add('out');
     setTimeout(() => { sheet.remove(); scrim.remove(); }, 260);
   };
 
-  const openClaude = () => {
-    const url = claudeLink(card(), app.settings.coachProjectId);
-    const w = window.open(url, '_blank');
+  const openClaude = async () => {
+    const text = card();
+    // Copy first, while this page still has focus: if the link does not
+    // type the card in for you [T], it is one paste away.
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch { /* the link may still carry it */ }
+    const w = window.open(claudeLink(text, app.settings.coachProjectId), '_blank');
     if (w) w.opener = null;
     if (!w) {
       // Pop-up blocked or no handler: fall back to sharing, then copying.
       void share(true);
       return;
     }
-    toast(app.settings.coachProjectId ? 'Opened in your Coach Project' : 'Opened a new Claude chat · add the Project ID in Settings');
+    const where = app.settings.coachProjectId ? 'Opened Second Ears' : 'Opened a new Claude chat';
+    toast(copied ? `${where} · card also copied` : where);
     close();
   };
+
+  // Link the Project right here if it is not set yet.
+  const linkRow = h('div', { class: 'field link-row' },
+    h('label', { class: 'lbl' }, 'Second Ears Project link'),
+    h('input', { type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste the Project address from claude.ai',
+      onchange: (e: Event) => {
+        const el = e.target as HTMLInputElement;
+        const id = parseProjectId(el.value);
+        if (!id) { toast('No Project found in that link'); return; }
+        void app.updateSettings({ coachProjectId: id });
+        toast('Second Ears linked');
+        linkRow.remove();
+        openBtn.textContent = 'Open in Second Ears';
+      } }));
+  const openBtn = h('button', { class: 'primary', onclick: () => void openClaude() }, app.settings.coachProjectId ? 'Open in Second Ears' : 'Open in Claude');
 
   const share = async (fallback = false) => {
     const text = card();
@@ -99,14 +121,26 @@ export function openAsk(): void {
       h('summary', {}, h('span', { class: 'lbl' }, 'Card preview'), count),
       preview),
     h('div', { class: 'sheet-actions' },
-      h('button', { class: 'primary', onclick: openClaude }, 'Open in Claude'),
+      openBtn,
       h('button', { onclick: () => void share() }, 'Share'),
       h('button', { onclick: () => void copy() }, 'Copy')),
-    app.settings.coachProjectId ? '' : h('p', { class: 'hint' }, 'Tip: add your Coach Project ID in Settings to land straight in the Project.'),
+    app.settings.coachProjectId ? '' : linkRow,
     midi.activeNames().length ? '' : h('p', { class: 'hint' }, 'No MIDI input connected, so the card has no playing in it.'),
   );
   document.body.append(scrim, sheet);
   window.addEventListener('keydown', onKey);
+  // Keep the sheet above the on-screen keyboard. With interactive-widget=
+  // resizes-content the page already shrinks; this covers browsers that don't.
+  const vv = window.visualViewport;
+  const lift = () => {
+    if (!vv) return;
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    sheet.style.bottom = `${kb}px`;
+    sheet.style.maxHeight = `${Math.round(vv.height - 8)}px`;
+  };
+  vv?.addEventListener('resize', lift);
+  vv?.addEventListener('scroll', lift);
+  q.addEventListener('focus', () => setTimeout(() => q.scrollIntoView({ block: 'center' }), 300));
+  lift();
   window.addEventListener('hashchange', close);
-  setTimeout(() => q.focus({ preventScroll: true }), 50);
 }
