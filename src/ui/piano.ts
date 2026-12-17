@@ -12,7 +12,7 @@ const BW = 15;         // black key width
 const BH = 84;         // black key height
 const GAP = 2;
 
-export type KeyState = 'chord' | 'tension' | 'avoid' | 'plain';
+export type KeyState = 'chord' | 'tension' | 'avoid' | 'plain' | 'target';
 export interface LitKey { note: number; state: KeyState; degree: string | null }
 
 const isBlack = (n: number) => BLACK.has(pitchClass(n));
@@ -29,7 +29,7 @@ export class Piano {
   private hi = 0;
   private rootMarker: SVGTextElement | null = null;
 
-  constructor() {
+  constructor(lo = 48, hi = 72) {
     this.svg = el('svg', { class: 'piano', role: 'img', 'aria-label': 'Keyboard' }) as SVGSVGElement;
     this.svg.setAttribute('preserveAspectRatio', 'xMidYMax meet');
     const defs = el('defs', {});
@@ -51,7 +51,7 @@ export class Piano {
         <feGaussianBlur stdDeviation="6"/>
       </filter>`;
     this.svg.append(defs);
-    this.setRange(48, 72); // C3 to C5
+    this.setRange(lo, hi); // C3 to C5 by default
   }
 
   /**
@@ -66,6 +66,11 @@ export class Piano {
     const newLo = Math.max(21, Math.min(this.lo, lo - (lo % 12)));      // down to a C
     const newHi = Math.min(108, Math.max(this.hi, hi - (hi % 12) + 12)); // up to the next C
     this.setRange(newLo, newHi);
+  }
+
+  /** Show exactly this range (between sets, never while playing). */
+  show(lo: number, hi: number): void {
+    if (lo !== this.lo || hi !== this.hi) this.setRange(lo, hi);
   }
 
   private setRange(lo: number, hi: number): void {
@@ -121,7 +126,8 @@ export class Piano {
     const byNote = new Map(lit.map((k) => [k.note, k]));
     for (const [n, g] of this.keys) {
       const k = byNote.get(n);
-      g.classList.toggle('lit', !!k);
+      g.classList.toggle('lit', !!k && k.state !== 'target');
+      g.classList.toggle('s-target', k?.state === 'target');
       g.classList.toggle('s-chord', k?.state === 'chord');
       g.classList.toggle('s-tension', k?.state === 'tension');
       g.classList.toggle('s-avoid', k?.state === 'avoid');

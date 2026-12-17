@@ -30,6 +30,12 @@ export interface Settings {
   coachDetail: 'short' | 'full';
   fallbackTempo: number;
   coachProjectId: string;
+  /** Built-in band volume, 0-1. */
+  bandVolume: number;
+  /** Alex's page numbers for each Levine chapter, keyed by chapter number. */
+  levinePages: Record<string, string>;
+  /** Woodshed unit to practise; null = the first unit not yet passed. */
+  woodshedUnit: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,6 +55,9 @@ export const DEFAULT_SETTINGS: Settings = {
   coachDetail: 'short',
   fallbackTempo: 100,
   coachProjectId: '',
+  bandVolume: 0.7,
+  levinePages: {},
+  woodshedUnit: null,
 };
 
 export type Role = 'player' | 'bass' | 'chords' | 'synth' | 'pattern' | 'ignore' | 'system';
@@ -107,6 +116,13 @@ export function normaliseSettings(raw: unknown): Settings {
   if (r.coachDetail === 'short' || r.coachDetail === 'full') s.coachDetail = r.coachDetail;
   if (typeof r.fallbackTempo === 'number' && r.fallbackTempo >= 40 && r.fallbackTempo <= 240) s.fallbackTempo = Math.round(r.fallbackTempo);
   if (typeof r.coachProjectId === 'string') s.coachProjectId = r.coachProjectId.trim().slice(0, 200);
+  if (typeof r.bandVolume === 'number' && r.bandVolume >= 0 && r.bandVolume <= 1) s.bandVolume = r.bandVolume;
+  if (r.levinePages && typeof r.levinePages === 'object') {
+    for (const [k, v] of Object.entries(r.levinePages as Record<string, unknown>)) {
+      if (/^\d{1,2}$/.test(k) && typeof v === 'string') s.levinePages[k] = v.slice(0, 12);
+    }
+  }
+  if (Number.isInteger(r.woodshedUnit) && (r.woodshedUnit as number) >= 1 && (r.woodshedUnit as number) <= 10) s.woodshedUnit = r.woodshedUnit as number;
   return s;
 }
 

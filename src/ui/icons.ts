@@ -2,6 +2,10 @@
 const NS = 'http://www.w3.org/2000/svg';
 
 const PATHS: Record<string, string> = {
+  // A stack of practice: three bars rising: Woodshed.
+  woodshed: 'M4 20V13M10 20V9M16 20V5M2 20h20',
+  // A ring with a filled arc: Progress.
+  progress: 'M12 3a9 9 0 1 1-9 9M12 3v4M12 3a9 9 0 0 0-9 9h4',
   // Three keys, the middle one pressed: Play.
   play: 'M3 5h18v14H3zM9 5v14M15 5v14M7 5v7h4V5M13 5v7h4V5',
   // A wave settling into a line: Live.

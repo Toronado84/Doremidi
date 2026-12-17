@@ -163,6 +163,7 @@ function sessionPanel(s: Settings) {
   return panel('Practice',
     field('Session length', seg(s.sessionMinutes, [[10, '10 min'], [20, '20 min'], [30, '30 min']], (v) => void app.updateSettings({ sessionMinutes: v }))),
     field('Coach packet detail', seg(s.coachDetail, [['short', 'Short'], ['full', 'Full']], (v) => void app.updateSettings({ coachDetail: v }))),
+    field('Band volume', seg(s.bandVolume, [[0.4, 'Soft'], [0.7, 'Medium'], [1, 'Loud']], (v) => void app.updateSettings({ bandVolume: v })), 'The Woodshed band plays from the phone, never over MIDI. Use the speaker or a cable: Bluetooth adds delay.'),
     field('Tempo with no clock', numberInput(s.fallbackTempo, 40, 240, (v) => void app.updateSettings({ fallbackTempo: v })), 'BPM for the visual metronome.'),
     field('Second Ears Project', pid, 'Ask Claude opens this Project. In Chrome, open the Second Ears Project at claude.ai, copy the address and paste it here.'),
   );

@@ -79,11 +79,37 @@ tests/       node --test
 | 9 | Does SECOND EAR appear in the Claude app's share sheet for a reply's text? | Stage 3 Share Target | Clipboard banner, then paste box |
 | 10 | Is Request a lesson → Claude → block → app smooth on the phone? | Stage 3 | Timed and reported |
 | 11 | Longest lesson block, and does share or clipboard cut it? | Stage 3 importer | Max block size set from the measurement |
+| 12 | Pixel audio output latency for the band; Bluetooth headphones add 150-300 ms | `io/band.ts` shifts the grid by `baseLatency + outputLatency` | Phone speaker or a cable; latency check in a later stage if timing reads late |
+| 13 | The NV10S's own sound and the phone band together: can Alex hear the band over the piano? | Settings → Band volume | Headphones from the phone, or the piano's volume down |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 2 · Woodshed Units 1-2 (17 Dec 2026)
+- **Woodshed** tab: the course map for Units 1-2 (Levine Ch 1-3 by number and title, with a page box for each), today's plan, and Start (10, 20 or 30 minutes; Unit Auto, 1 or 2).
+- **Sessions:** warm-up, new and play, timed, then a close with **Win** (measured, with its number), **Fix** (the most repeated error, why, and what to do) and **Try next**.
+- **Drills:**
+  - *Build it*: the four seventh-chord qualities.
+  - *Move it*: ii-V-I in root position, guide tones and shells. The 7th must fall to the 3rd.
+  - *Over the loop*: land on 3rds and 7ths, two notes a bar, right-hand chord tones, guide-tone lines.
+  - Wrong notes show as an amber ✕ with a one-line fix; the target shows as dashed keys.
+  - Listen, Show me and Skip. "Show me" counts as a miss.
+- **The band:** ride, bass and soft keys, synthesised on the phone (Web Audio) for the loop drills. Never MIDI. Its timing grid is shifted by the phone's reported output latency.
+- **Worst bar at half speed:** "You played ½×" next to "Try ½×". The "Try" bar is computed from the chord, never a stored melody.
+- **Mastery:** skill × key in Leitner boxes 1-5.
+  - Up a box: ≥ 90% right and median time to voice under target (2.5 s → 1.0 s) on two different days.
+  - Down a box: two weak sessions in a row.
+  - Unit gate: box 4 in all 12 keys. Practising ahead of the gate is allowed and labelled.
+  - Tempo ladder on loop drills: 80 BPM in box 1, up 10 a box, 120 at most.
+- **Progress** tab: key rings round the circle of fifths, a skill × key heat map, the last 14 days, streak, unit ladder.
+- Settings: band volume.
+- Not in this stage:
+  - *Strip and rebuild* comes with Unit 3, when the voicings have more notes.
+  - The *Backing loop card* is part of Bridge (Stage 4).
+  - *Move it* is untimed: fluency is measured as time to voice, and the tempo ladder runs on the loop drills.
+
 
 ### Stage 1.2 (17 Dec 2026)
 - Ask Claude goes to the **Second Ears** Project: paste the Project's address (from claude.ai in Chrome) once, in Settings or right in the Ask sheet. The app pulls the id out of the link. The card is also copied before Claude opens, so it is one paste away if the link doesn't type it in [T 6].

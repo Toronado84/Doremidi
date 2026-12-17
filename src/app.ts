@@ -10,6 +10,8 @@ import { loadSettings, saveSettings } from './store/db.ts';
 export interface LogRow { t: number; e: TimedMidiEvent; role: Role }
 export interface PcRow { t: number; at: Date; ch: number; program: number; role: Role }
 export interface Held { note: number; ch: number; vel: number; t: number }
+/** A raw player note-on or note-off, for drills that time single notes. */
+export interface NoteRaw { on: boolean; note: number; vel: number; t: number }
 
 const LOG_MAX = 300;
 const PC_MAX = 200;
@@ -38,6 +40,7 @@ class App {
   metronome: { start: number; bpm: number } | null = null;
   private flushTimer = 0;
   private listeners = new Set<() => void>();
+  private noteListeners = new Set<(n: NoteRaw) => void>();
   private settingsListeners = new Set<(s: Settings) => void>();
 
   async init() {
@@ -67,6 +70,12 @@ class App {
   setMetronome(on: boolean) {
     this.metronome = on ? { start: performance.now(), bpm: this.settings.fallbackTempo } : null;
     this.notify();
+  }
+
+  /** Player note-ons and note-offs, ungrouped. */
+  onNote(fn: (n: NoteRaw) => void): () => void {
+    this.noteListeners.add(fn);
+    return () => this.noteListeners.delete(fn);
   }
 
   /** Called on every MIDI event. Listeners should batch their own rendering. */
@@ -140,6 +149,10 @@ class App {
   }
 
   private trackPlayer(e: TimedMidiEvent) {
+    if (e.kind === 'noteOn' || e.kind === 'noteOff') {
+      const raw = { on: e.kind === 'noteOn', note: e.note, vel: e.kind === 'noteOn' ? e.vel : 0, t: e.t };
+      this.noteListeners.forEach((fn) => fn(raw));
+    }
     if (e.kind === 'noteOn') {
       const h = { note: e.note, ch: e.ch, vel: e.vel, t: e.t };
       this.held.set(e.note, h);

@@ -5,17 +5,21 @@ import { h, toast } from './ui/dom.ts';
 import { icon } from './ui/icons.ts';
 import { mountDiagnostics } from './screens/diagnostics.ts';
 import { mountLive } from './screens/live.ts';
+import { mountProgress } from './screens/progress.ts';
+import { mountWoodshed } from './screens/woodshed.ts';
 import { mountSettings } from './screens/settings.ts';
 import { autoConnectMidi } from './screens/shared.ts';
 
 type Mount = (root: HTMLElement) => () => void;
 const ROUTES: Record<string, { label: string; icon: Parameters<typeof icon>[0]; mount: Mount }> = {
   play: { label: 'Play', icon: 'play', mount: mountLive },
+  woodshed: { label: 'Woodshed', icon: 'woodshed', mount: mountWoodshed },
+  progress: { label: 'Progress', icon: 'progress', mount: mountProgress },
   settings: { label: 'Settings', icon: 'settings', mount: mountSettings },
   // Reached from Settings, not the rail.
   diagnostics: { label: 'Diagnostics', icon: 'diag', mount: mountDiagnostics },
 };
-const IN_RAIL = ['play', 'settings'];
+const IN_RAIL = ['play', 'woodshed', 'progress', 'settings'];
 const ALIAS: Record<string, string> = { live: 'play' };
 
 const main = h('main', { id: 'main' });
