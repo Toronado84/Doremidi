@@ -81,11 +81,21 @@ tests/       node --test
 | 11 | Longest lesson block, and does share or clipboard cut it? | Stage 3 importer | Max block size set from the measurement |
 | 12 | Pixel audio output latency for the band; Bluetooth headphones add 150-300 ms | `io/band.ts` shifts the grid by `baseLatency + outputLatency` | Phone speaker or a cable; latency check in a later stage if timing reads late |
 | 13 | The NV10S's own sound and the phone band together: can Alex hear the band over the piano? | Settings → Band volume | Headphones from the phone, or the piano's volume down |
+| 14 | Pitch-preserving slow-down on the Pixel 6: library, licence, CPU, quality at 50% | Stage 6 Phrase Lab | Signalsmith Stretch (MIT) first, SoundTouchJS (LGPL-2.1) second; ask before adding |
+| 15 | Can Chrome on Android keep an audio file handle between sessions? | Stage 6 | A private on-device copy (OPFS), with consent; never exported |
+| 16 | View Transitions API in the Pixels' Chrome | Stage 3 | Cross-fade |
+| 17 | Map frame rate with 300+ nodes on the Pixel 6 | Stage 7 | Fewer nodes drawn; clusters |
+| 18 | Web Audio (band plus a recording) alongside Web MIDI without glitches | Stages 4 and 6 | Band thinned while a recording plays |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Brief v4 (17 Dec 2026)
+- Amendment 3 recorded in `docs/AMENDMENT_3.md` and merged into `docs/BRIEF.md`: the weekly Set, the material graph, Today, Songs, the chunk library, Language, Voice, Design System v2, and a new stage table from Stage 3 on.
+- Arc mode parked, Bridge folded into the voicing deck (Stage 7), and the lesson player moved into Stage 3. All three await Alex's yes.
+
 
 ### Stage 2 · Woodshed Units 1-2 (17 Dec 2026)
 - **Woodshed** tab: the course map for Units 1-2 (Levine Ch 1-3 by number and title, with a page box for each), today's plan, and Start (10, 20 or 30 minutes; Unit Auto, 1 or 2).

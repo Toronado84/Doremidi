@@ -1,6 +1,6 @@
-# SECOND EAR — build brief (v3, 16 Dec 2026)
+# SECOND EAR — build brief (v4, 17 Dec 2026)
 
-v2: coach contract (`docs/COACH_PROJECT.md`). v3: Amendment 2, lessons pushed in from Claude (`docs/AMENDMENT_2.md`, wins where it conflicts). Amendment 1 has not reached this repo yet.
+v2: coach contract (`docs/COACH_PROJECT.md`). v3: Amendment 2, lessons pushed in from Claude (`docs/AMENDMENT_2.md`). v4: Amendment 3, one integrated system and Design System v2 (`docs/AMENDMENT_3.md`, wins over everything earlier). Amendment 1 has not reached this repo yet.
 
 This is the brief SECOND EAR is built from, kept here so every build session works from the same source. Summary of what matters most; the stage table at the bottom is the contract.
 
@@ -97,15 +97,34 @@ Full text in `docs/AMENDMENT_2.md`. In short:
 ## Data (IndexedDB)
 `sessions`, `takes`, `mastery`, `errors`, `bridgeCards`, `settings`, `coachLog`, `plans`, `lessons` (id, raw block, parsed, saved date, progress; added in Stage 3 with a migration). `coachLog` also records lesson imports and requests. Versioned migrations. Export everything as one JSON file.
 
+## One integrated system (Amendment 3)
+Full text and build notes in `docs/AMENDMENT_3.md`. In short:
+- **Three strands:** Harmony (the spine: Levine units, lessons, drills, voicings, chunks), Language (Phrase Lab, target-note ladder, movement warm-ups) and Voice (tunes, trading fours, Make it yours, Daily Play).
+- **The weekly Set:** Chapter → Tune → Chunk → Phrase → Key pair. Everything in the week is generated from it, and last week's items go to spaced repetition.
+- **Material graph:** nodes (`voicing`, `chunk`, `phrase`, `tune`, `lesson`, `skill`) with links. Mastery lives on nodes.
+- **Today** is home: the Set as five linked tiles and one Start. Blocks are Warm-up, Learn, Language, Play and Close; 2, 10, 20 or 30 minutes.
+- **Songs** arrive as `SECOND-EAR-SONG v1` chord charts (never melodies) and climb an 8-rung tune ladder.
+- **Chunk library:** about 20 progressions, auto-tagged in tunes, plus Hear the function.
+- **Design System v2:**
+  - no shadows, an inner highlight and a static grain layer;
+  - strict type scale 12/14/17/22/32/56/112;
+  - Resolve, the thread, Breath and View Transitions;
+  - stand mode, onboarding, optional haptics and UI sound.
+- **Privacy:** audio files never leave the phone, and packets describe phrases by Alex's own MIDI.
+- **New blocks:** SONG and SET. New packets: `song-request` and `set-request`. `docs/coach-formats.md` gets a Copy formats button.
+
 ## Stages
 | Stage | Build | Done when Alex can… |
 |---|---|---|
-| 0 | PWA shell, install, MIDI and audio input selection, Diagnostics | Install on both Pixels. See note names and MIDI numbers from the NV10S (direct) and via the L6max. See clock BPM or "no clock", the audio meter, and Program Changes logged. |
-| 1 | The Ear with unit tests, plus Live | Play chords and see correct jazz symbols, including rootless over the ch 12 bass. Voicing type and timing dots work. |
+| 0 ✓ | PWA shell, install, MIDI and audio input selection, Diagnostics | Install on both Pixels. See note names and MIDI numbers from the NV10S (direct) and via the L6max. See clock BPM or "no clock", the audio meter, and Program Changes logged. |
+| 1 ✓ | The Ear with unit tests, plus Live | Play chords and see correct jazz symbols, including rootless over the ch 12 bass. Voicing type and timing dots work. |
 | 2 | Woodshed Units 1-2, drills, mastery, After-take replay, Win/Fix/Try, Progress | Complete a 20-minute session. See the heat map change across days. Replay the worst bar at half speed. |
-| 3 | Ask Claude, Coach packets, share/copy, course map. One importer for REPLY, PLAN and LESSON blocks. Lessons library, lesson player (`say`, `chord`, `circle`, `progression`, `play`, `drill`), permanent circle of fifths, Request a lesson | Ask after a take lands in the Coach Project with the card typed in. Week packet → plan back → next warm-up changes. Broken plan rejected clearly. Request a lesson → block back → preview → save → play it through (chord builds, circle lights, band plays, playing checked) → it shows in the next Session packet. A malformed lesson gives a one-line reason and nothing is saved. |
-| 4 | Bridge cards; `listen` and `think` steps with Tell Claude; lesson results in Session packets | Turn a voicing into a Chord Card and share it. Tell Claude from a `think` step. |
-| 5 | Arc mode | Jam, get three loop cards and an arc position, replay the timeline. |
-| 6 | Units 3-10, one per iteration | Each unit passes the Stage 2 checks. |
+| 3 | Material graph and Set, **Today** screen, session builder, Design System v2 (surfaces, type, Resolve, thread, onboarding, stand mode), importer for REPLY, PLAN, LESSON, SET, plus the lesson player (Amendment 2) | Open the app, see this week's Set, tap Start and get a session built from it, with the new look. Import a lesson and play it through. |
+| 4 | **Songs:** song block, chart, bar counter, numbers view, tune ladder rungs 1-5, loops, trouble bars | Import a tune from a photo via Claude, fix an unclear bar, and climb to rung 5 with the band. |
+| 5 | **Chunk library**, auto-tagging, Hear the function; tune ladder rungs 6-8, fading chart, keep the form, boss tune | See a tune's chunks, drill one in 12 keys, play a tune from memory. |
+| 6 | **Language:** Phrase Lab, phrase book, 12-key assimilation, target-note ladder, rhythm-first, movement warm-ups | Load a recording, capture a phrase, drill it in the key pair, climb three ladder rungs. |
+| 7 | **Voice and progress:** trading fours, Make it yours, the Map, then and now, haptics and UI sound; voicing deck (absorbs Bridge Chord Cards) | Trade fours on the week's tune and compare this month with month one. |
+| 8 | Two-voice lines; remaining units, each with lessons, a boss tune and chunks | Each unit passes the Stage 2 checks and has a boss tune. |
+| — | **Arc mode: parked** (not in Amendment 3's table; awaiting Alex's decision) | |
 
-Each stage ends with a changelog, a test checklist, the `[T]` items found, and the deployed URL. Build stage by stage; don't start the next until Alex confirms the current one works.
+Each stage ends with a changelog, a test checklist, the `[T]` items found, screenshots of every new screen in both orientations, the frame rate, and the deployed URL. Build stage by stage; don't start the next until Alex confirms the current one works.
