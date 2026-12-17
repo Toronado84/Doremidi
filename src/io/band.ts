@@ -35,6 +35,9 @@ class Band {
   }
 
   /** Seconds between scheduling a sound and hearing it. */
+  /** Tap calibration offset in ms, from Settings (onboarding step 2). [T] */
+  extraMs = 0;
+
   latency(): number {
     const c = this.ctx;
     if (!c) return 0;
@@ -44,7 +47,7 @@ class Band {
   /** performance.now() at which audio scheduled for context time `t` is heard. */
   heardAt(t: number): number {
     const c = this.ctx!;
-    return performance.now() + (t - c.currentTime + this.latency()) * 1000;
+    return performance.now() + (t - c.currentTime + this.latency()) * 1000 + this.extraMs;
   }
 
   get playing() { return this.timer !== 0; }
@@ -54,7 +57,8 @@ class Band {
    * Returns the performance.now() time when bar 1 (the count-in) is heard,
    * which is the grid start for timing.
    */
-  start(chords: ChordSpec[], bpm: number, opts: { comp?: boolean } = {}): number {
+  /** Each entry is one bar: a chord, or two chords of two beats each. */
+  start(chords: (ChordSpec | ChordSpec[])[], bpm: number, opts: { comp?: boolean } = {}): number {
     const c = this.ensure();
     this.stop();
     const beat = 60 / bpm;
@@ -62,7 +66,8 @@ class Band {
     const gridStart = this.heardAt(t0);
     let nextBeat = 0;
     let prevVoicing: number[] | null = null;
-    const voicings = chords.map((ch) => (prevVoicing = bandVoicing(ch, prevVoicing)));
+    const bars = chords.map((b) => (Array.isArray(b) ? b : [b]));
+    const voicings = bars.map((bar) => bar.map((ch) => (prevVoicing = bandVoicing(ch, prevVoicing))));
     const tick = () => {
       const horizon = c.currentTime + 0.2;
       while (t0 + nextBeat * beat < horizon) {
@@ -72,15 +77,17 @@ class Band {
         if (bar === 0) {
           this.click(t, b === 0);
         } else {
-          const i = (bar - 1) % chords.length;
-          const ch = chords[i];
+          const i = (bar - 1) % bars.length;
+          const half = bars[i].length > 1 && b >= 2 ? 1 : 0;
+          const ch = bars[i][half];
+          const v = voicings[i][half];
           this.ride(t, b === 0 ? 0.5 : 0.4);
           if (b === 1 || b === 3) { this.ride(t + beat * 2 / 3, 0.28); this.hat(t); }
           if (b === 0) this.bass(ch.root, t, beat * 1.9);
-          if (b === 2) this.bass((ch.root + 7) % 12, t, beat * 1.9);
+          if (b === 2) this.bass(half ? ch.root : (ch.root + 7) % 12, t, beat * 1.9);
           if (opts.comp !== false) {
-            if (b === 0) this.keys(voicings[i], t, beat * 0.9, 0.22);
-            if (b === 1) this.keys(voicings[i], t + beat * 2 / 3, beat * 0.5, 0.16);
+            if (b === 0 || (b === 2 && half)) this.keys(v, t, beat * 0.9, 0.22);
+            if (b === 1 || (b === 3 && half)) this.keys(v, t + beat * 2 / 3, beat * 0.5, 0.16);
           }
         }
         nextBeat++;
@@ -89,6 +96,15 @@ class Band {
     tick();
     this.timer = window.setInterval(tick, 25);
     return gridStart;
+  }
+
+  /** `n` clicks at `bpm`; returns when the first is heard (performance clock). For calibration. */
+  clicks(n: number, bpm: number): number {
+    const c = this.ensure();
+    this.stop();
+    const t0 = c.currentTime + 0.3;
+    for (let i = 0; i < n; i++) this.click(t0 + (i * 60) / bpm, i % 4 === 0);
+    return this.heardAt(t0);
   }
 
   stop(): void {

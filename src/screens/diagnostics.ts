@@ -7,6 +7,7 @@ import { audio } from '../io/audio.ts';
 import { batteryReport } from '../io/battery.ts';
 import { midi, type MidiStatus } from '../io/midi.ts';
 import { setWakeLock, wakeLockOn, wakeLockSupported, onWakeLock } from '../io/wakelock.ts';
+import { fpsMeter } from '../ui/fps.ts';
 import { h, rafThrottle, toast } from '../ui/dom.ts';
 import { connectMidi, setListen, startAudio } from './shared.ts';
 
@@ -205,6 +206,8 @@ export function mountDiagnostics(root: HTMLElement): () => void {
   cleanups.push(onWakeLock(drawWake));
   drawWake();
 
+  const fps = fpsMeter();
+  cleanups.push(() => fps.stop());
   const copyBtn = h('button', { onclick: () => void copyReport() }, 'Copy report');
   const clearBtn = h('button', { onclick: () => app.clearLog() }, 'Clear logs');
 
@@ -222,7 +225,9 @@ export function mountDiagnostics(root: HTMLElement): () => void {
           h('div', { class: 'grid' }, audioSel, audioBtn, meters, audioInfo)),
         h('section', { class: 'panel rise' },
           h('span', { class: 'lbl' }, 'This phone'),
-          h('div', { class: 'row' }, wakeBtn, copyBtn, clearBtn)),
+          h('div', { class: 'row' }, wakeBtn, copyBtn, clearBtn),
+          h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Frame rate'), fps.el),
+          h('p', { class: 'hint' }, 'Target: 60 fps during playback on the Pixel 6. Add ?fps to the address to keep this readout on every screen.')),
       ),
       h('div', { class: 'col' },
         h('section', { class: 'panel rise' },

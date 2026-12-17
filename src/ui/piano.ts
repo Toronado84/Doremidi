@@ -22,12 +22,16 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
   return e;
 };
 
+/** Called on every Resolve (haptics and UI sound live in main, off by default). */
+export const resolveHooks: ((notes: number[]) => void)[] = [];
+
 export class Piano {
   readonly svg: SVGSVGElement;
   private keys = new Map<number, SVGGElement>();
   private lo = 0;
   private hi = 0;
   private rootMarker: SVGTextElement | null = null;
+  private line: SVGPathElement | null = null;
 
   constructor(lo = 48, hi = 72) {
     this.svg = el('svg', { class: 'piano', role: 'img', 'aria-label': 'Keyboard' }) as SVGSVGElement;
@@ -78,6 +82,7 @@ export class Piano {
     this.hi = hi;
     for (const g of this.keys.values()) g.remove();
     this.keys.clear();
+    this.clearResolve();
     this.rootMarker?.remove();
     this.rootMarker = null;
     const whitesLayer = el('g', { class: 'whites' });
@@ -119,6 +124,36 @@ export class Piano {
     this.svg.querySelectorAll('.whites, .blacks').forEach((e) => e.remove());
     this.svg.append(whitesLayer, blacksLayer);
     this.svg.setAttribute('viewBox', `-4 -4 ${x + 6} ${WH + 26}`);
+  }
+
+  /**
+   * Resolve (Design System v2): the notes snap onto their keys and a thin teal
+   * line draws through them, left to right. Stays until the next resolve or clear.
+   */
+  resolve(notes: number[]): void {
+    this.line?.remove();
+    this.line = null;
+    const pts = [...notes].sort((a, b) => a - b).map((n) => {
+      const g = this.keys.get(n);
+      const c = g?.querySelector('.dotc');
+      if (!g || !c) return null;
+      g.classList.remove('snap');
+      void (g as unknown as HTMLElement).getBoundingClientRect?.();
+      g.classList.add('snap');
+      return [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))] as const;
+    }).filter((p): p is readonly [number, number] => !!p);
+    if (pts.length < 2) return;
+    resolveHooks.forEach((fn) => fn(notes));
+    const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+    const path = el('path', { class: 'resolve-line', d, pathLength: 1 }) as SVGPathElement;
+    this.svg.append(path);
+    this.line = path;
+  }
+
+  clearResolve(): void {
+    this.line?.remove();
+    this.line = null;
+    for (const g of this.keys.values()) g.classList.remove('snap');
   }
 
   /** Light the given keys; `rootPc` adds an R under the root when the bass supplies it. */

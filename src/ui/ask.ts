@@ -12,6 +12,13 @@ function tempoText(): string {
   return `${g.bpm.toFixed(1)} BPM ${g.source === 'clock' ? 'from the Digitakt clock' : 'on the app metronome'}`;
 }
 
+let setLine: string | null = null;
+let askMode = 'Live · free play';
+/** The current Set, carried by every Ask card. */
+export function setAskSet(line: string | null): void { setLine = line; }
+/** What screen the question comes from. */
+export function setAskMode(mode: string): void { askMode = mode; }
+
 export function openAsk(): void {
   if (document.querySelector('.sheet')) return;
   const o = { naming: app.settings.naming, accidentals: app.settings.accidentals };
@@ -25,7 +32,8 @@ export function openAsk(): void {
       question: q.value,
       date: new Date(),
       unit: null,
-      mode: 'Live · free play',
+      mode: askMode,
+      set: setLine,
       tempo: tempoText(),
       backing: backing ? `${backing.symbol}${bass !== null ? ` over ${noteText(bass, o)}` : ''}` : null,
       split: app.settings.handSplit,

@@ -16,6 +16,8 @@ export interface AskContext {
   backing: string | null;        // "Dm9 over D2(38)"
   split: number;
   naming: NoteNameOptions;
+  /** This week's Set, one line (Amendment 3: every Ask packet carries it). */
+  set?: string | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -53,6 +55,7 @@ export function buildAskCard(take: Take | null, ctx: AskContext): string {
     `Question: ${ctx.question.trim() || 'Give me feedback on this take'}`,
     '',
     `Context: ${ctx.mode} · ${ctx.tempo}${ctx.backing ? ` · backing ${ctx.backing}` : ''} · hand split ${noteText(ctx.split, o)}`,
+    ...(ctx.set ? [`Set: ${ctx.set}`] : []),
   ];
   if (!take || !take.events.length) return [...header, '', 'No take yet: nothing played since the app opened.'].join('\n');
 

@@ -10,6 +10,8 @@ import { fmtOffset, summarise, type Placement } from '../core/timing.ts';
 import type { VoiceLeading } from '../core/voicing.ts';
 import { midi } from '../io/midi.ts';
 import { openAsk } from '../ui/ask.ts';
+import { Circle, FIFTHS } from '../ui/circle.ts';
+import { keyPc, type Key } from '../core/theory.ts';
 import { h, rafThrottle } from '../ui/dom.ts';
 import { Piano, type LitKey } from '../ui/piano.ts';
 import { TimingField } from '../ui/timingfield.ts';
@@ -74,6 +76,15 @@ export function mountLive(root: HTMLElement): () => void {
   const tempo = h('button', { class: 'chip tempo' });
   const beats = h('span', { class: 'beats' }, h('i'), h('i'), h('i'), h('i'));
   const midiChip = h('a', { class: 'chip', href: '#/diagnostics' });
+  // The circle of fifths: where the last few roots sit, threaded in order.
+  const circle = new Circle('small');
+  const roots: Key[] = [];
+  const drawCircle = (pc: number) => {
+    const k = FIFTHS.find((x) => keyPc(x) === pc)!;
+    if (roots.at(-1) !== k) roots.push(k);
+    if (roots.length > 4) roots.shift();
+    circle.show(roots, { now: k, arrows: roots.length > 1 });
+  };
 
   tempo.addEventListener('click', () => {
     if (app.clock.grid(performance.now())) return;
@@ -94,7 +105,8 @@ export function mountLive(root: HTMLElement): () => void {
       h('section', { class: 'timing rise' }, field.el),
       h('aside', { class: 'side rise' },
         h('div', { class: 'card move' }, h('span', { class: 'lbl' }, 'Voice leading'), moveBody),
-        h('div', { class: 'card time' }, h('span', { class: 'lbl' }, 'Time'), timeBody),
+        h('div', { class: 'card time timecard' }, h('span', { class: 'lbl' }, 'Time'), timeBody),
+        h('div', { class: 'card circle-card' }, h('span', { class: 'lbl' }, 'Circle of fifths'), circle.svg),
         h('button', { class: 'primary ask', onclick: openAsk }, h('span', { class: 'ask-glyph', 'aria-hidden': 'true' }, '✳'), 'Ask Claude')),
     ),
   );
@@ -110,6 +122,7 @@ export function mountLive(root: HTMLElement): () => void {
     if (ev.chord) {
       const c = ev.chord;
       symbol.replaceChildren(symbolEl(c, acc()));
+      drawCircle(c.root);
       alt.textContent = c.alt ? `also ${c.alt}` : c.rootFromBass ? `root ${pcName(c.root, acc())} from the bass` : '';
       voicing.textContent = ev.voicing?.label ?? '';
       const gt = guideTones(c);

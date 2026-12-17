@@ -157,3 +157,8 @@ test('storage: audio never leaves the phone', async () => {
   assert.ok(STORES.includes('audioRefs') && !EXPORTED.includes('audioRefs'));
   for (const s of ['lessons', 'sets', 'songs', 'phrases', 'nodes', 'links', 'monthlyTakes'] as const) assert.ok(EXPORTED.includes(s));
 });
+
+test('coach formats: the doc matches the app', async () => {
+  const { coachFormats } = await import('../src/core/formats.ts');
+  assert.equal(readFileSync(new URL('../docs/coach-formats.md', import.meta.url), 'utf8'), coachFormats());
+});

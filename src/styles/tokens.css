@@ -32,21 +32,32 @@
   --soft: #A9B8B5;
   --mute: #6F8481;
 
-  --teal-glow: 0 0 12px rgba(43, 196, 180, 0.45);
-  --teal-bright-glow: 0 0 16px rgba(127, 240, 225, 0.55);
+  /* Design System v2: no shadows. Active things glow (Teal 18%, 24 px blur). */
+  --glow: 0 0 24px rgba(43, 196, 180, 0.18);
+  --teal-glow: 0 0 24px rgba(43, 196, 180, 0.18);
+  --teal-bright-glow: 0 0 24px rgba(127, 240, 225, 0.18);
+  /* The 1 px inner top highlight on every card, 6% Paper. */
+  --hi: inset 0 1px 0 rgba(238, 243, 241, 0.06);
 
   /* Type */
-  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif; /* 600, tabular figures */
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Roboto Mono', monospace;
-  --mono-track: 0.18em;
+  --mono-track: 0.2em;
 
-  /* Scale (rem at 16px). Display sizes are set in vh on Live. */
-  --size-label: 0.8125rem;
-  --size-body: 1.0625rem;
-  --size-sub: 1.375rem;
-  --size-title: 2rem;
-  --size-hero: 3.25rem;
+  /* Strict type scale (Amendment 3): 12 / 14 / 17 / 22 / 32 / 56 / 112 px. Nothing else. */
+  --t12: 12px;
+  --t14: 14px;
+  --t17: 17px;
+  --t22: 22px;
+  --t32: 32px;
+  --t56: 56px;
+  --t112: 112px;
+  --size-label: var(--t12);
+  --size-body: var(--t17);
+  --size-sub: var(--t22);
+  --size-title: var(--t32);
+  --size-hero: var(--t56);
 
   /* Space */
   --gap-1: 4px;
@@ -58,12 +69,14 @@
   --gap-7: 48px;
 
   /* Shape and lines */
-  --radius: 14px;
+  --radius: 14px;      /* buttons */
+  --radius-card: 20px;
+  --radius-chip: 999px;
   --stroke: 2px;
   --touch: 56px;
 
   /* Motion */
-  --dur: 280ms;
+  --dur: 280ms;        /* signature motion stays at or under 300 ms */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 

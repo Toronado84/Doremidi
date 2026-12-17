@@ -26,7 +26,7 @@ export interface Settings {
   audioInputLabel: string | null;
   naming: Naming;
   accidentals: Accidentals;
-  sessionMinutes: 10 | 20 | 30;
+  sessionMinutes: 2 | 10 | 20 | 30;
   coachDetail: 'short' | 'full';
   fallbackTempo: number;
   coachProjectId: string;
@@ -36,6 +36,16 @@ export interface Settings {
   levinePages: Record<string, string>;
   /** Woodshed unit to practise; null = the first unit not yet passed. */
   woodshedUnit: number | null;
+  /** Onboarding seen (or skipped). */
+  onboarded: boolean;
+  /** Extra latency offset from the tap calibration, ms (added to the audio's own figure). [T] */
+  latencyMs: number;
+  /** Stand mode: bigger type, fewer elements, screen kept on. */
+  standMode: boolean;
+  /** 8-12 ms ticks on resolve; off by default (Amendment 3). */
+  haptics: boolean;
+  /** A soft UI tick and a two-note resolve; off by default. */
+  uiSound: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,6 +68,11 @@ export const DEFAULT_SETTINGS: Settings = {
   bandVolume: 0.7,
   levinePages: {},
   woodshedUnit: null,
+  onboarded: false,
+  latencyMs: 0,
+  standMode: false,
+  haptics: false,
+  uiSound: false,
 };
 
 export type Role = 'player' | 'bass' | 'chords' | 'synth' | 'pattern' | 'ignore' | 'system';
@@ -112,7 +127,7 @@ export function normaliseSettings(raw: unknown): Settings {
   if (Number.isInteger(r.handSplit) && (r.handSplit as number) >= 21 && (r.handSplit as number) <= 108) s.handSplit = r.handSplit as number;
   if (r.naming === 'scientific' || r.naming === 'elektron') s.naming = r.naming;
   if (r.accidentals === 'flat' || r.accidentals === 'sharp') s.accidentals = r.accidentals;
-  if (r.sessionMinutes === 10 || r.sessionMinutes === 20 || r.sessionMinutes === 30) s.sessionMinutes = r.sessionMinutes;
+  if (r.sessionMinutes === 2 || r.sessionMinutes === 10 || r.sessionMinutes === 20 || r.sessionMinutes === 30) s.sessionMinutes = r.sessionMinutes;
   if (r.coachDetail === 'short' || r.coachDetail === 'full') s.coachDetail = r.coachDetail;
   if (typeof r.fallbackTempo === 'number' && r.fallbackTempo >= 40 && r.fallbackTempo <= 240) s.fallbackTempo = Math.round(r.fallbackTempo);
   if (typeof r.coachProjectId === 'string') s.coachProjectId = r.coachProjectId.trim().slice(0, 200);
@@ -122,6 +137,8 @@ export function normaliseSettings(raw: unknown): Settings {
       if (/^\d{1,2}$/.test(k) && typeof v === 'string') s.levinePages[k] = v.slice(0, 12);
     }
   }
+  for (const k of ['onboarded', 'standMode', 'haptics', 'uiSound'] as const) if (typeof r[k] === 'boolean') s[k] = r[k] as boolean;
+  if (typeof r.latencyMs === 'number' && Math.abs(r.latencyMs) <= 400) s.latencyMs = Math.round(r.latencyMs);
   if (Number.isInteger(r.woodshedUnit) && (r.woodshedUnit as number) >= 1 && (r.woodshedUnit as number) <= 10) s.woodshedUnit = r.woodshedUnit as number;
   return s;
 }

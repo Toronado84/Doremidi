@@ -9,6 +9,7 @@ import { buildSession, closeSession, SEGMENT_TITLE, type Close, type ItemResult,
 import { place, metronomeGrid, fmtOffset, type GridState } from '../core/timing.ts';
 import { degreeLabel, guidePair, iiVI, keyAcc, keyPc, KEY_ORDER, rootPosition, shell, symbolOf, QUALITIES, type ChordSpec, type Key, type ShellShape, degreeOfPc, pcOf } from '../core/theory.ts';
 import { band, type ReplayNote } from '../io/band.ts';
+import { chordAtBeat, chunkById, realise } from '../core/chunks.ts';
 import { addErrors, loadMastery, saveMastery, saveSession } from '../store/woodshed.ts';
 import { openAsk } from '../ui/ask.ts';
 import { h, rafThrottle, toast } from '../ui/dom.ts';
@@ -19,7 +20,11 @@ import { symbolEl } from './live.ts';
 export const keyLabel = (k: Key) => k.replace(/b$/, '♭');
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const today = () => dayOf(new Date());
-const itemTitle = (i: { skill: string; key: Key }) => `${skillById(i.skill)?.title ?? i.skill} in ${keyLabel(i.key)}`;
+const itemTitle = (i: { skill: string; key: Key; chunk?: string; drill?: { title: string } }) => {
+  const name = skillById(i.skill)?.title ?? i.drill?.title ?? i.skill;
+  const over = i.chunk ? chunkById(i.chunk)?.name : null;
+  return over ? `${name} · ${over} in ${keyLabel(i.key)}` : `${name} in ${keyLabel(i.key)}`;
+};
 
 export function mountWoodshed(root: HTMLElement): () => void {
   let stop: (() => void) | null = null;
@@ -98,23 +103,33 @@ function keyStrip(skill: string, m: MasteryMap): HTMLElement {
 // =====================================================================
 // Session runner
 // =====================================================================
-interface SetApi {
+export interface SetApi {
   el: HTMLElement;
   stop(): void;
 }
 
-function runSession(root: HTMLElement, plan: SessionPlan, mastery: MasteryMap, exit: () => void): () => void {
+export interface RunOptions {
+  /** Plays a lesson inside the Learn block; calls done when the block should move on. */
+  lesson?: (ref: { id: string; title: string; step: number }, done: () => void, track: (item: PlanItem) => ItemResult) => SetApi;
+  /** The Try line for the close. */
+  nextHint?: (m: MasteryMap) => string;
+  /** Header label, e.g. the Set's chunk and keys. */
+  label?: string;
+}
+
+export function runSession(root: HTMLElement, plan: SessionPlan, mastery: MasteryMap, exit: () => void, opts: RunOptions = {}): () => void {
   const startedAt = new Date();
   const results = new Map<string, ItemResult>();
   const resultFor = (i: PlanItem): ItemResult => {
-    const k = `${i.skill}|${i.key}`;
+    const k = `${i.skill}|${i.key}|${i.chunk ?? ''}`;
     let r = results.get(k);
     if (!r) {
-      r = { skill: i.skill, key: i.key, title: itemTitle(i), reps: 0, correct: 0, times: [], errors: {}, fixes: [], box: get(mastery, i.skill, i.key).box };
+      r = { skill: i.skill, key: i.key, title: itemTitle(i), reps: 0, correct: 0, times: [], errors: {}, fixes: [], box: get(mastery, i.skill, i.key).box, chunk: i.chunk, record: i.record };
       results.set(k, r);
     }
     return r;
   };
+  plan = { ...plan, segments: plan.segments.filter((x) => x.items.length || x.lesson) };
   let lastWorst: Worst | null = null;
 
   const segTitle = h('span', { class: 'eyebrow' });
@@ -144,16 +159,27 @@ function runSession(root: HTMLElement, plan: SessionPlan, mastery: MasteryMap, e
   const next = () => {
     current?.stop();
     const s = plan.segments[seg];
-    if (performance.now() - segStart >= s.minutes * 60000) {
+    // A lesson block moves on when the lesson says so, whatever the clock.
+    if (s.lesson && current || performance.now() - segStart >= s.minutes * 60000) {
       seg++;
       cursor = 0;
       segStart = performance.now();
       if (seg >= plan.segments.length) { void finish(true); return; }
     }
     const segNow = plan.segments[seg];
+    segTitle.textContent = opts.label ? `${SEGMENT_TITLE[segNow.kind]} · ${opts.label}` : `${SEGMENT_TITLE[segNow.kind]} · Unit ${plan.unit}`;
+    if (segNow.lesson) {
+      itemEl.textContent = segNow.lesson.title;
+      tick();
+      if (opts.lesson) {
+        current = opts.lesson(segNow.lesson, next, resultFor);
+        stage.replaceChildren(current.el);
+        return;
+      }
+      seg++; segStart = performance.now(); current = null; next(); return;
+    }
     const item = segNow.items[cursor % segNow.items.length];
     cursor++;
-    segTitle.textContent = `${SEGMENT_TITLE[segNow.kind]} · Unit ${plan.unit}`;
     itemEl.textContent = itemTitle(item);
     tick();
     const res = resultFor(item);
@@ -176,15 +202,24 @@ function runSession(root: HTMLElement, plan: SessionPlan, mastery: MasteryMap, e
     const errs: Partial<Record<ErrorTag, number>> = {};
     for (const r of results.values()) {
       for (const [t, n] of Object.entries(r.errors) as [ErrorTag, number][]) errs[t] = (errs[t] ?? 0) + n;
-      if (r.reps < 3) continue; // too little to judge
-      const { item, change } = record(get(mastery, r.skill, r.key), { date: day, accuracy: r.correct / r.reps, medianMs: median(r.times), reps: r.reps });
-      mastery.set(item.id, item);
-      changed.push(item);
-      if (change) changes.push({ ...change, title: r.title });
+      if (r.reps < 3 || r.record === false) continue; // too little to judge, or Daily Play
+      const attempt = { date: day, accuracy: r.correct / r.reps, medianMs: median(r.times), reps: r.reps };
+      const ids: [string, string][] = [[r.skill, r.title]];
+      if (r.chunk) ids.push([`chunk:${r.chunk}`, `${chunkById(r.chunk)?.name ?? r.chunk} in ${keyLabel(r.key)}`]);
+      for (const [id, title] of ids) {
+        const { item, change } = record(get(mastery, id, r.key), attempt);
+        mastery.set(item.id, item);
+        changed.push(item);
+        if (change) changes.push({ ...change, title });
+      }
     }
-    const nextPlan = buildSession(mastery, plan.unit, plan.minutes);
-    const n = nextPlan.segments.find((x) => x.kind === 'new')?.items[0];
-    const tryNext = n ? `Next session: ${itemTitle(n)}${n.drill.kind === 'loop' ? ` at ${n.tempo} BPM` : ''}.` : 'Next session: the same, a little faster.';
+    let tryNext: string;
+    if (opts.nextHint) tryNext = opts.nextHint(mastery);
+    else {
+      const nextPlan = buildSession(mastery, plan.unit, plan.minutes);
+      const n = nextPlan.segments.find((x) => x.kind === 'new')?.items[0];
+      tryNext = n ? `Next session: ${itemTitle(n)}${n.drill.kind === 'loop' ? ` at ${n.tempo} BPM` : ''}.` : 'Next session: the same, a little faster.';
+    }
     const close = closeSession([...results.values()], changes, tryNext);
     const playedMs = Date.now() - startedAt.getTime();
     try {
@@ -372,14 +407,15 @@ const LOOP_BARS = 8;
 function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, done: () => void): SetApi {
   const acc = keyAcc(item.key);
   const goal = item.drill.goal!;
-  const [ii, V, I] = iiVI(item.key);
-  const changes = [ii, V, I, I];
-  const chordAt = (bar: number) => (bar < 2 ? null : changes[(bar - 2) % 4]);
+  const chunk = item.chunk ? chunkById(item.chunk) : null;
+  const changes: ChordSpec[][] = chunk ? realise(chunk, item.key) : (() => { const [ii, V, I] = iiVI(item.key); return [[ii], [V], [I], [I]]; })();
+  const chordAt = (bar: number, beat = 1) => chordAtBeat(changes, bar, beat);
+  const n = changes.length;
   const bars = Array.from({ length: LOOP_BARS }, (_, j) => j + 2);
   const bpm = item.tempo;
   const piano = new Piano(goal === 'rh-chord-tones' ? 36 : 60, 84);
   const field = new TimingField();
-  const strip = h('ol', { class: 'prog loopstrip' }, changes.map((c) => h('li', {}, symbolOf(c, acc))));
+  const strip = h('ol', { class: 'prog loopstrip' }, changes.map((bar) => h('li', {}, bar.map((c) => symbolOf(c, acc)).join('  '))));
   const dots = h('div', { class: 'bardots' }, bars.map(() => h('i')));
   const status = h('p', { class: 'hint' }, item.drill.how);
   const resultBox = h('div', { class: 'loop-result' });
@@ -390,6 +426,7 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
   let raf = 0;
   let endTimer = 0;
   let judgedBars = 0;
+  let lastBeat = 0;
 
   const beatMs = 60000 / bpm;
   const barStart = (bar: number) => grid!.refTime + (bar - 1) * 4 * beatMs;
@@ -401,14 +438,14 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
       const hand = n.note >= app.settings.handSplit ? 'rh' : 'lh';
       notes.push({ note: n.note, place: p, hand });
       raw.push({ note: n.note, on: n.t, off: null, vel: n.vel });
-      const c = chordAt(p.bar);
+      const c = chordAt(p.bar, p.beat);
       if (c && hand === 'rh' && p.strong) field.add(p.offsetMs);
     } else {
       const r = [...raw].reverse().find((x) => x.note === n.note && x.off === null);
       if (r) r.off = n.t;
     }
-    const bar = Math.floor((performance.now() - grid.refTime) / (4 * beatMs)) + 1;
-    const c = chordAt(bar);
+    const since = performance.now() - grid.refTime;
+    const c = chordAt(Math.floor(since / (4 * beatMs)) + 1, Math.floor((since % (4 * beatMs)) / beatMs) + 1);
     piano.render([...app.held.keys()].map((k) => ({
       note: k,
       state: !c ? 'plain' : degreeOfPc(c, pitchClass(k)) ? 'chord' : 'tension',
@@ -421,8 +458,14 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
     const now = performance.now();
     const bar = Math.floor((now - grid.refTime) / (4 * beatMs)) + 1;
     const beat = Math.floor(((now - grid.refTime) % (4 * beatMs)) / beatMs) + 1;
-    const c = chordAt(bar);
-    strip.querySelectorAll('li').forEach((li, j) => li.classList.toggle('now', !!c && (bar - 2) % 4 === j));
+    const c = chordAt(bar, beat);
+    strip.querySelectorAll('li').forEach((li, j) => li.classList.toggle('now', !!c && (bar - 2) % n === j));
+    // Breath: the first chord swells on each count-in beat, and only then.
+    if (bar < 2 && beat !== lastBeat) {
+      const first = strip.firstElementChild as HTMLElement | null;
+      first?.classList.remove('breath'); void first?.offsetWidth; first?.classList.add('breath');
+    }
+    lastBeat = beat;
     status.textContent = bar < 2 ? `Count-in · ${beat}` : bar - 1 > LOOP_BARS ? 'Done' : `Bar ${bar - 1} of ${LOOP_BARS} · beat ${beat}`;
     // Score each bar once it is over (with a little grace for late notes).
     while (judgedBars < LOOP_BARS && now > barStart(bars[judgedBars] + 1) + 120) {
@@ -563,4 +606,9 @@ function showClose(stage: HTMLElement, c: Close, changes: (Change & { title: str
       h('span', { class: 'spacer' }),
       h('button', { class: 'primary', onclick: exit }, 'Done')),
   ));
+}
+
+/** One drill set (chord or loop), for lessons and other screens. */
+export function drillSet(item: PlanItem, res: ItemResult, done: () => void): SetApi {
+  return item.drill.kind === 'loop' ? loopSet(item, res, () => {}, done) : chordSet(item, res, done);
 }

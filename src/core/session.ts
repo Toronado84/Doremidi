@@ -202,6 +202,8 @@ export interface ItemResult {
   fixes: string[];    // the one-line fixes shown, newest last
   examples?: Partial<Record<ErrorTag, string>>; // the latest fix shown for each tag
   box: number;        // box at the start
+  chunk?: string;     // the chunk a loop ran over: also recorded as chunk:<id>|<key>
+  record?: boolean;   // false: never moves a box (Daily Play)
 }
 
 export interface Close { win: string; fix: string; why: string; try: string }

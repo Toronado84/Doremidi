@@ -32,6 +32,7 @@ export function mountSettings(root: HTMLElement): () => void {
       playerPanel(s),
       namingPanel(s),
       sessionPanel(s),
+      lookPanel(s),
       dataPanel(),
       panel('Troubleshooting',
         h('p', {}, 'Ports, clock, audio levels and a raw MIDI log, for when something is not getting through.'),
@@ -161,11 +162,29 @@ function sessionPanel(s: Settings) {
     toast(id ? 'Second Ears linked' : 'Project link removed');
   });
   return panel('Practice',
-    field('Session length', seg(s.sessionMinutes, [[10, '10 min'], [20, '20 min'], [30, '30 min']], (v) => void app.updateSettings({ sessionMinutes: v }))),
+    field('Session length', seg(s.sessionMinutes, [[2, '2'], [10, '10'], [20, '20'], [30, '30']], (v) => void app.updateSettings({ sessionMinutes: v })), 'Minutes. Two is a warm-up and Daily Play: it still counts as a day.'),
     field('Coach packet detail', seg(s.coachDetail, [['short', 'Short'], ['full', 'Full']], (v) => void app.updateSettings({ coachDetail: v }))),
     field('Band volume', seg(s.bandVolume, [[0.4, 'Soft'], [0.7, 'Medium'], [1, 'Loud']], (v) => void app.updateSettings({ bandVolume: v })), 'The Woodshed band plays from the phone, never over MIDI. Use the speaker or a cable: Bluetooth adds delay.'),
     field('Tempo with no clock', numberInput(s.fallbackTempo, 40, 240, (v) => void app.updateSettings({ fallbackTempo: v })), 'BPM for the visual metronome.'),
     field('Second Ears Project', pid, 'Ask Claude opens this Project. In Chrome, open the Second Ears Project at claude.ai, copy the address and paste it here.'),
+  );
+}
+
+function lookPanel(s: Settings) {
+  const onOff = (v: boolean, set: (b: boolean) => void) => seg(v ? 'on' : 'off', [['off', 'Off'], ['on', 'On']], (x) => set(x === 'on'));
+  return panel('Stand and feel',
+    field('Stand mode', onOff(s.standMode, (b) => void app.updateSettings({ standMode: b })), 'Bigger type, fewer elements, screen kept on. Turn the brightness up when the phone sits on the piano stand.'),
+    field('Haptics', onOff(s.haptics, (b) => void app.updateSettings({ haptics: b })), 'A short tick when a chord resolves.'),
+    field('UI sound', onOff(s.uiSound, (b) => void app.updateSettings({ uiSound: b })), 'A soft two-note resolve in the session key.'),
+    field('Timing offset', h('div', { class: 'row' },
+      h('span', { class: 'mono paper' }, `${s.latencyMs >= 0 ? '+' : ''}${s.latencyMs} ms`),
+      h('button', { onclick: () => { void app.updateSettings({ onboarded: false }).then(() => location.reload()); } }, 'Calibrate again')),
+      'From tapping along in the welcome screens. Calibrate again reopens them.'),
+    field('Coach formats', h('button', { onclick: async () => {
+      const { coachFormats } = await import('../core/formats.ts');
+      try { await navigator.clipboard.writeText(coachFormats()); toast('Formats copied: paste them into the Second Ears instructions'); }
+      catch { toast('Copy failed'); }
+    } }, 'Copy block formats'), 'Every block the app reads, with the skill, drill and chunk IDs. Paste into the Project instructions when they change.'),
   );
 }
 
