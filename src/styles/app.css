@@ -350,7 +350,7 @@ body[data-route='play'] main { padding-top: var(--gap-3); padding-bottom: var(--
 /* Side cards */
 .card { padding: var(--gap-3) var(--gap-4); }
 .card > .lbl:first-child { margin-bottom: var(--gap-2); }
-.move-names { display: flex; align-items: baseline; gap: var(--gap-2); font-family: var(--font-display); color: var(--paper); font-size: var(--t17); }
+.move-names { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--gap-2); min-width: 0; overflow-wrap: anywhere; font-family: var(--font-display); color: var(--paper); font-size: var(--t17); }
 .move-names .arrow { color: var(--mute); font-size: var(--t14); }
 .threads { display: block; width: 100%; height: 56px; margin: var(--gap-1) 0; }
 .threads path { fill: none; stroke-width: 1.6; stroke: var(--mute); }
@@ -846,3 +846,7 @@ html.stand .piano { max-height: none; }
 /* Degrees keep their case: b3 is not B3. */
 .degline, .goal { text-transform: none; }
 .degline { letter-spacing: 0.08em; }
+
+/* Side cards never let their contents spill into the next card. */
+.side .card { min-width: 0; overflow: hidden; }
+.side .card .move-names span { min-width: 0; }

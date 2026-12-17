@@ -101,6 +101,9 @@ The **Copy report** button on Diagnostics copies a plain-text summary (ports, cl
 
 ## Changelog
 
+### Stage 3.1 (17 Dec 2026)
+- Play: long chord names in the Voice leading card (such as G♭7♭9(11) → A♭7♭5♭9) wrap inside the card instead of running into the Time card. Side cards now clip anything wider than themselves.
+
 ### Stage 3 · Today, the Set, Design System v2 (17 Dec 2026)
 - **Today** is the home screen. It shows:
   - this week's **Set** as five tiles joined by a teal thread: Chapter · Tune · Chunk · Phrase · Keys. Tap a tile to see or swap it (chunk, key pair);
