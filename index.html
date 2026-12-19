@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0B1114" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Practice and composition coach that listens to your piano and synth rig." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>SECOND EAR</title>
+    <script type="module" crossorigin src="./assets/index-DKLjpR1A.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CsFOcSX0.css">
+  </head>
+  <body>
+    <noscript>SECOND EAR needs JavaScript.</noscript>
+    <script>
+      // Recovery: never leave a black screen. If the app has not started within
+      // 6 s, or a script fails to load, show what happened and a reset button
+      // that clears the offline copy (progress in IndexedDB is kept).
+      (function () {
+        function show(msg) {
+          if (window.__booted || document.getElementById('boot-fail')) return;
+          var d = document.createElement('div');
+          d.id = 'boot-fail';
+          d.style.cssText = 'padding:24px;font:16px/1.5 system-ui,sans-serif;color:#EEF3F1;max-width:36em';
+          d.innerHTML = '<p style="color:#F5A524;font-weight:600">SECOND EAR did not start.</p><p style="color:#A9B8B5">' +
+            String(msg).replace(/[<&]/g, '') + '</p><button id="boot-reset" style="min-height:56px;padding:0 24px;border-radius:14px;border:0;background:#2BC4B4;color:#0B1114;font:600 15px system-ui">Reset offline copy and reload</button>';
+          document.body.appendChild(d);
+          document.getElementById('boot-reset').onclick = async function () {
+            try {
+              var regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map(function (r) { return r.unregister(); }));
+              var keys = await caches.keys();
+              await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            } catch (e) {}
+            location.replace(location.pathname);
+          };
+        }
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target.tagName === 'SCRIPT') show('A script failed to load: ' + e.target.src);
+          else if (e.message) show(e.message);
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) { show(e.reason && e.reason.message || e.reason); });
+        setTimeout(function () { show('It took too long to start. This is usually a stale offline copy.'); }, 6000);
+      })();
+    </script>
+  </body>
+</html>
