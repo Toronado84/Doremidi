@@ -17,31 +17,44 @@ function keyName(midi: number, flats: boolean): { key: string; acc: string } {
 }
 
 /** Draw `bars` (1-based numbers) of the right hand, a few to a line. Returns when drawn. */
-export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: number, perLine = 2): Promise<void> {
+export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: number, perLine?: number): Promise<void> {
   const VF = await import('vexflow');
   host.replaceChildren();
   const flats = FLAT_KEYS.includes(p.key);
   const width = Math.max(280, host.clientWidth || 360);
-  const barW = Math.floor((width - 44) / perLine);
+  // Bigger notation: drawn at 1.6x, one bar to a line on a phone held upright, two when there is room.
+  const S = 1.6;
+  const per = perLine ?? (width < 560 ? 1 : 2);
+  const lw = Math.floor(width / S);
+  const barW = Math.floor((lw - 16) / per);
   const count = to - from + 1;
-  const lines = Math.ceil(count / perLine);
+  const lines = Math.ceil(count / per);
+  const LINE = 150;
   const renderer = new VF.Renderer(host as HTMLDivElement, VF.Renderer.Backends.SVG);
-  renderer.resize(width, lines * 130 + 20);
+  renderer.resize(width, Math.ceil((lines * LINE + 20) * S));
   const ctx = renderer.getContext();
+  ctx.scale(S, S);
   ctx.setFillStyle('#EEF3F1'); ctx.setStrokeStyle('#EEF3F1');
+  ctx.setFont('JetBrains Mono, monospace', 11, 'normal');
   const [num, den] = p.time.split('/').map(Number);
+  const ink = { fillStyle: '#EEF3F1', strokeStyle: '#EEF3F1' };
   for (let i = 0; i < count; i++) {
     const n = from + i;
     const bar = p.bars[n - 1];
-    const x = 10 + (i % perLine) * barW, y = Math.floor(i / perLine) * 130 + 10;
+    const first = i % per === 0;
+    const x = 8 + (i % per) * barW, y = Math.floor(i / per) * LINE + 34;
     const stave = new VF.Stave(x, y, barW);
-    if (i % perLine === 0) stave.addClef('treble');
+    if (first) { stave.addClef('treble'); stave.addKeySignature(p.key); }
     if (i === 0) stave.addTimeSignature(p.time);
     stave.setContext(ctx).draw();
+    // Bar number and the chords above the bar, in words.
+    ctx.fillText(String(n), x + 2, y - 26);
+    ctx.setFont('Space Grotesk, sans-serif', 14, 'normal');
+    ctx.fillText(bar.chords.join('   '), x + 8, y - 8);
+    ctx.setFont('JetBrains Mono, monospace', 11, 'normal');
     let hand: PNote[] = [];
     try { hand = parseHand(bar.rh); } catch { /* the verify screen shows why */ }
-    if (!hand.length) { ctx.fillText(bar.chords.join('  ') || '', x + 40, y + 20); continue; }
-    const ink = { fillStyle: '#EEF3F1', strokeStyle: '#EEF3F1' };
+    if (!hand.length) continue;
     const notes = hand.map((h) => {
       const [, dur] = nearest(h.beats);
       if (h.rest) { const r = new VF.StaveNote({ keys: ['b/4'], duration: `${dur.replace('d', '')}r`, ...(dur.endsWith('d') ? { dots: 1 } : {}) }); r.setStyle(ink); return r; }
@@ -55,7 +68,9 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
     const voice = new VF.Voice({ numBeats: num, beatValue: den }).setMode(VF.Voice.Mode.SOFT);
     voice.addTickables(notes);
     stave.setNoteStartX(stave.getNoteStartX() + 14);
+    const beams = VF.Beam.generateBeams(notes as never);
     new VF.Formatter().joinVoices([voice]).formatToStave([voice], stave);
     voice.draw(ctx, stave);
+    beams.forEach((b) => { b.setStyle(ink); b.setContext(ctx).draw(); });
   }
 }

@@ -8,6 +8,9 @@ import { chapterByN } from '../core/course.ts';
 import { proposeSet, weekOf, type WeekSet } from '../core/set.ts';
 import { loadMastery } from '../store/woodshed.ts';
 import { addCoach, getSet, saveLesson, saveSet } from '../store/library.ts';
+import { band } from '../io/band.ts';
+import { layerNotes } from '../core/layers.ts';
+import { button } from './kit/controls.ts';
 import { barsToCheck } from '../core/piece.ts';
 import { getPendingScan, setDraft } from '../store/pieces.ts';
 import { addClaudeNote } from '../store/student.ts';
@@ -127,6 +130,7 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
         const todo = barsToCheck(pc);
         return h('section', { class: 'card' }, h('span', { class: 'lbl' }, `Piece · ${pc.kind} · ${pc.key} · ${pc.time}`), h('h2', {}, pc.title),
           h('p', { class: 'dim' }, `${pc.bars.length} bars, ${todo.length} to check. Nothing is saved until you have checked it and tap Save piece.`),
+          button('Hear it', { kind: 'secondary', onclick: () => { const n = layerNotes(pc, 'together', pc.tempo); if (n.length) band.playTake(n); else toast('Nothing to play.'); } }),
           apply('Check the reading', async () => { setDraft({ piece: pc, scanId: getPendingScan() ?? undefined }); return '#/library/pieces/verify'; }));
       }
       case 'NOTE': {

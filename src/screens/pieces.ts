@@ -183,6 +183,15 @@ export function mountVerify(root: HTMLElement): () => void {
     photo.replaceChildren(h('div', { class: 'verify-scroll' }, im), z);
   });
 
+  let previewing = false, previewTimer = 0;
+  const preview = () => {
+    if (previewing) { band.stop(); clearTimeout(previewTimer); previewing = false; paint(); return; }
+    const notes = layerNotes(piece, 'together', piece.tempo);
+    if (!notes.length) { toast('Nothing to play yet.'); return; }
+    const ms = band.playTake(notes);
+    previewing = true; paint();
+    previewTimer = window.setTimeout(() => { previewing = false; paint(); }, ms + 300);
+  };
   const check = () => checkAll(piece);
   const remaining = () => barsToCheck(piece);
   const paint = () => {
@@ -208,6 +217,7 @@ export function mountVerify(root: HTMLElement): () => void {
           band.playTake(layerNotes(one, 'together', piece.tempo));
         } }),
         button(b.reread ? 'Marked for re-read' : 'Mark for re-read', { kind: 'secondary', onclick: () => { b.reread = !b.reread; b.verified = false; paint(); } })),
+      h('div', { class: 'row' }, button(previewing ? 'Stop the preview' : 'Preview the whole piece', { kind: 'secondary', onclick: () => preview() })),
       h('div', { class: 'row' }, button('Previous', { kind: 'quiet', disabled: cur === 0, onclick: () => { cur--; paint(); } }), button('Next', { kind: 'quiet', disabled: cur === piece.bars.length - 1, onclick: () => { cur++; paint(); } })),
       h('div', { class: 'row' }, primary),
       todo.length ? h('p', { class: 'hint' }, `${todo.length} to go before you can save.`) : h('p', { class: 'hint' }, 'Nothing is saved until you tap Save piece. The photo stays on this phone.'),
@@ -217,6 +227,6 @@ export function mountVerify(root: HTMLElement): () => void {
       } }) : h('span', {}));
   };
   paint();
-  return () => { alive = false; band.stop(); };
+  return () => { alive = false; clearTimeout(previewTimer); band.stop(); };
 }
 
