@@ -439,3 +439,9 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - **Zoom.** Pinch, or the A− and A+ buttons. The scroll position is kept when zooming and when the selection bar opens.
 - `[T]` 51: two-finger pinch on a phone, where the browser may claim the vertical part of the gesture. Simulated pointer events pass; A− and A+ are the fallback.
 - `[T]` 52: dragging a handle to a bar on another line relies on edge auto-scroll; on a very long score it may need a second drag.
+
+### Notation in the keyboard's voice, and a new Play-along stage
+- The score, the staff preview and the play-along share one look with the Play page keyboard: dark glass panels, teal staff lines, mono labels, teal-to-bright gradients, glowing selection handles.
+- **Play-along is a stage.** The scrolling staff sits above the same keyboard as the Play page. Notes brighten as they near the now-line; the line breathes softly with the beat; a soft ring opens and fades where a note is hit; missed notes dim to Mute; the halo behind the line follows how the last four notes went. The keyboard shows the next notes as dashed outlines and what you are playing as lit keys with their names. A thread at the top fills as the section goes by. One big Start ring replaces the old button, and in landscape the controls sit beside the stage.
+- Motion is eased fades and slow glows only: nothing flashes or strobes, there are no streak counters, and `prefers-reduced-motion` turns the rings and the beat breathing off.
+- Amber is used once, for the note Wait for me is holding on.

@@ -8,6 +8,7 @@ import { getPiece } from '../store/pieces.ts';
 import { h } from '../ui/dom.ts';
 import type { Strip } from '../ui/staff.ts';
 import { noteName } from '../core/playalong.ts';
+import { Piano, type LitKey } from '../ui/piano.ts';
 import { button, chip, emptyState, segmented } from '../ui/kit/controls.ts';
 import type { Piece } from '../core/piece.ts';
 
@@ -17,6 +18,7 @@ const SPEEDS = [50, 70, 85, 100];
 export function mountAlong(root: HTMLElement, arg: string | null): () => void {
   const page = h('div', { class: 'page along' });
   root.append(page);
+  if (!document.getElementById('note-glow')) { const d = document.createElement('div'); d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="note-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>'; document.body.append(d.firstChild!); }
   let alive = true, raf = 0, endTimer = 0, offNote = () => {};
   const [id = '', span = '', handArg = 'rh'] = (arg ?? '').split('/');
   void (async () => {
@@ -39,12 +41,25 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
     const bpm = () => Math.max(30, Math.round((p.tempo * speed) / 100));
     const beatMs = () => 60000 / bpm();
 
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const strip = h('div', { class: 'strip' });
-    const wrap = h('div', { class: 'strip-wrap' }, strip, h('div', { class: 'nowline', 'aria-hidden': 'true' }));
-    const status = h('p', { class: 'counter mono', 'aria-live': 'off' }, '');
-    const heard = h('p', { class: 'hint mono' }, '');
+    const halo = h('div', { class: 'halo', 'aria-hidden': 'true' });
+    const beam = h('div', { class: 'nowline', 'aria-hidden': 'true' });
+    const goBtn = h('button', { type: 'button', class: 'go-ring', onclick: () => begin() }, h('i', { 'aria-hidden': 'true' }), h('span', {}, 'Start'));
+    const wrap = h('div', { class: 'strip-wrap' }, strip, halo, beam, goBtn);
+    const status = h('p', { class: 'counter mono grow', 'aria-live': 'off' }, '');
+    const threadFill = h('i', {});
+    const stopBtn = button('Stop', { kind: 'quiet', onclick: () => begin() });
+    const heard = h('p', { class: 'hint mono keys-say' }, '');
+    const lo = Math.floor((score.lo - 1) / 12) * 12, hi = lo + 12 * Math.max(2, Math.ceil((score.hi - lo + 1) / 12));
+    const piano = new Piano(lo, hi);
+    const stage = h('section', { class: 'stage' },
+      h('div', { class: 'stage-top' }, status, h('div', { class: 'sthread', 'aria-hidden': 'true' }, threadFill), stopBtn),
+      wrap, h('div', { class: 'stage-keys' }, piano.svg as unknown as HTMLElement, heard));
     const result = h('div', { class: 'stack' });
     const ctl = h('div', { class: 'stack' });
+    const trail: boolean[] = [];
+    let litSig = '';
     let st: Strip | null = null, noteTarget: number[] = [], applied: string[] = [], curEl: HTMLElement | null = null, curN = -1;
     const sc = () => 62 * (st?.scale ?? 1.5);   // px per beat, outside the drawn range
     const nowX = () => Math.min(120, Math.round(wrap.clientWidth * 0.26));
@@ -81,14 +96,43 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
           if (matcher) s2 = matcher.statusOf(i);
           else if (waiter) s2 = i < waiter.i ? 'hit' : i === waiter.i ? 'now' : 'pending';
           else if (running && score.targets[i].beat <= pos) s2 = 'hit';
+          if (s2 === 'pending' && running) { const d = score.targets[i].beat - (waiter?.current ? waiter.current.beat : pos); if (d > -0.2 && d < 1.6) s2 = 'near'; }
         }
-        if (s2 !== applied[k]) { nn.els.forEach((el) => { el.classList.remove('st-hit', 'st-part', 'st-miss', 'st-now'); if (s2 !== 'pending') el.classList.add(`st-${s2}`); }); applied[k] = s2; }
+        if (s2 !== applied[k]) {
+          const was = applied[k];
+          nn.els.forEach((el) => { el.classList.remove('st-hit', 'st-part', 'st-miss', 'st-now', 'st-near', 'fresh'); if (s2 !== 'pending') el.classList.add(`st-${s2}`); });
+          applied[k] = s2;
+          if (s2 === 'hit' && was !== 'hit' && running && mode !== 'hear') { bloom(nn.els[0]); nn.els.forEach((el) => { el.classList.add('fresh'); window.setTimeout(() => el.classList.remove('fresh'), 900); }); trail.push(true); }
+          else if ((s2 === 'miss' || s2 === 'part') && was !== 'miss' && was !== 'part') trail.push(false);
+        }
       });
+      // the line breathes with the beat, and the halo behind it follows how the last few notes went
+      const ph = ((pos % 1) + 1) % 1;
+      beam.style.opacity = (running && mode !== 'wait' && !calm ? 0.6 + 0.4 * Math.pow(1 - ph, 3) : 0.8).toFixed(2);
+      const rec = trail.slice(-4);
+      halo.style.opacity = (rec.length ? 0.35 + 0.65 * (rec.filter(Boolean).length / rec.length) : 0.55).toFixed(2);
+      threadFill.style.width = `${Math.max(0, Math.min(100, mode === 'wait' && waiter ? (waiter.i / Math.max(1, score.targets.length)) * 100 : (pos / Math.max(1, score.totalBeats)) * 100)).toFixed(1)}%`;
+      // the keyboard: dashed outlines for what comes next, teal for what is sounding
+      const lit: LitKey[] = [];
+      const upNext = score.targets.find((t) => t.beat >= (waiter?.current ? waiter.current.beat - 0.01 : pos - 0.2));
+      if (running && upNext && upNext.beat - pos < 2.2) for (const n of upNext.notes) lit.push({ note: n, state: 'target', degree: null });
+      const sounding = mode === 'hear' ? (running ? score.targets.filter((t) => t.beat <= pos && pos < t.beat + t.beats).flatMap((t) => t.notes) : []) : app.sounding().map((k) => k.note);
+      for (const n of sounding) { const j = lit.findIndex((q) => q.note === n); const key: LitKey = { note: n, state: 'chord', degree: noteName(n, flats).replace(/\d/, '') }; if (j >= 0) lit[j] = key; else lit.push(key); }
+      const sig = lit.map((q) => `${q.note}${q.state}`).join(',');
+      if (sig !== litSig) { litSig = sig; piano.render(lit, null); }
       const held = app.sounding().map((k) => noteName(k.note, flats)).join('  ');
-      if (heard.textContent !== (held ? `You are playing ${held}` : '')) heard.textContent = held ? `You are playing ${held}` : '';
+      if (heard.textContent !== held) heard.textContent = held;
       status.textContent = pos < 0 ? `Count-in ${Math.ceil(-pos)}` : cur ? `Bar ${cur.n} · bars ${from}–${to}` : '';
     };
 
+    /** A soft ring that opens and fades where a note was just hit. */
+    const bloom = (el: Element | undefined) => {
+      if (!el || calm) return;
+      const r = el.getBoundingClientRect(), sr = strip.getBoundingClientRect();
+      const b = h('div', { class: 'burst', style: `left:${Math.round(r.left - sr.left + r.width / 2)}px;top:${Math.round(r.top - sr.top + r.height / 2)}px` });
+      strip.append(b);
+      window.setTimeout(() => b.remove(), 800);
+    };
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (mode === 'wait') {
@@ -115,7 +159,7 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
       }
       paintCtl();
     };
-    const stop = () => { running = false; clearTimeout(endTimer); band.stop(); offNote(); matcher = null; waiter = null; pos = 0; result.replaceChildren(); status.textContent = ''; paintCtl(); };
+    const stop = () => { running = false; clearTimeout(endTimer); band.stop(); offNote(); matcher = null; waiter = null; pos = 0; trail.length = 0; result.replaceChildren(); status.textContent = ''; applied = (st?.notes ?? []).map(() => 'x'); paintCtl(); };
 
     const begin = () => {
       if (running) { if (mode === 'hear') stop(); else finish(); return; }
@@ -129,7 +173,7 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
         offNote = app.onNote((n) => {
           if (!n.on || !waiter) return;
           const r = waiter.press(n.note);
-          if (waiter.done && r === 'advance') { window.setTimeout(finish, 500); }
+          if (waiter.done && r === 'advance') { window.setTimeout(finish, 700); }
         });
       } else if (mode === 'time') {
         waiter = null; matcher = new Matcher(score, bm);
@@ -145,15 +189,15 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
         running = true; pos = -lead / bm;
         endTimer = window.setTimeout(() => { running = false; band.stop(); paintCtl(); }, len + 400);
       }
-      last = performance.now();
+      last = performance.now(); trail.length = 0;
       paintCtl();
     };
 
     const rebuild = () => { stop(); score = scoreOf(p, [from, to], hand); pos = 0; void paintStrip(); };
     const noNotes = !score.targets.length;
-    const goRow = h('div', { class: 'row' });
     function paintCtl() {
-      goRow.replaceChildren(button(running ? 'Stop' : mode === 'hear' ? 'Play it' : 'Start', { kind: 'primary', onclick: begin }));
+      goBtn.hidden = running; stopBtn.hidden = !running;
+      (goBtn.querySelector('span') as HTMLElement).textContent = mode === 'hear' ? 'Play' : result.childElementCount ? 'Again' : 'Start';
       const hasLh = p.bars.some((b) => b.lh.trim());
       ctl.replaceChildren(
         segmented([{ value: 'rh', label: 'Right' }, ...(hasLh ? [{ value: 'lh', label: 'Left' }, { value: 'both', label: 'Both' }] : [])], hand, (v) => { hand = v as Hand; rebuild(); },'Hand'),
@@ -168,10 +212,11 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
 
     page.append(
       h('a', { class: 'back', href: `#/play/piece/${p.id}` }, `← ${p.title}`),
-      h('header', {}, h('div', { class: 'eyebrow' }, `${p.key} · ${p.time} · bars ${from}–${to}`), h('h1', {}, 'Play along')),
-      noNotes ? emptyState('This section has no notes for that hand. Pick another hand, or other bars.') : status,
-      wrap, goRow, heard, result, ctl);
+      h('header', {}, h('div', { class: 'eyebrow' }, `${p.key} · ${p.time} · bars ${from}–${to}`), h('h1', {}, p.title)),
+      noNotes ? emptyState('This section has no notes for that hand. Pick another hand, or other bars.') : '',
+      h('div', { class: 'along-grid' }, stage, h('div', { class: 'stack' }, result, ctl)));
     void paintStrip();
+    piano.render([], null);
     last = performance.now();
     raf = requestAnimationFrame(frame);
     paintCtl();
