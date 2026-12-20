@@ -1,5 +1,5 @@
 // The staff view (B5.7): VexFlow, loaded only when it is opened, so it never counts towards the first-load budget.
-import { parseHand, timeOf, type Piece, type PNote } from '../core/piece.ts';
+import { lengthOf, parseHand, timeOf, type Piece, type PNote } from '../core/piece.ts';
 
 const NAMES = ['c', 'c', 'd', 'd', 'e', 'f', 'f', 'g', 'g', 'a', 'a', 'b'];
 const SHARP_PC = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -90,3 +90,103 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
   }
   return marks;
 }
+
+// ---------- the scrolling strip (Play-along) ----------
+
+export interface Strip {
+  scale: number;
+  width: number;
+  height: number;
+  /** Where each beat sits, left to right, so the strip can be scrolled to a point in time. */
+  anchors: { beat: number; x: number }[];
+  bars: { n: number; beat: number; x: number; w: number }[];
+  /** The drawn notes, by the beat they start on. */
+  notes: { beat: number; els: Element[] }[];
+}
+
+/** One line of bars side by side, right hand on a treble staff and/or left hand on a bass staff. Sizes are in CSS px. */
+export async function drawStrip(host: HTMLElement, p: Piece, from: number, to: number, hand: 'rh' | 'lh' | 'both', S = 1.5): Promise<Strip> {
+  const VF = await import('vexflow');
+  host.replaceChildren();
+  const flats = FLAT_KEYS.includes(p.key);
+  const PPB = 62;                      // logical px per beat
+  const hands: ('rh' | 'lh')[] = hand === 'both' ? ['rh', 'lh'] : [hand];
+  const ROW = 120, TOP = 40;
+  const logicalH = TOP + hands.length * ROW + 10;
+  const bars = p.bars.filter((b) => b.n >= from && b.n <= to);
+  const widths = bars.map((b, i) => Math.max(96, timeBeats(p, b) * PPB) + (i === 0 ? 70 : 0));
+  const total = widths.reduce((a, b) => a + b, 0) + 24;
+  const renderer = new VF.Renderer(host as HTMLDivElement, VF.Renderer.Backends.SVG);
+  renderer.resize(Math.ceil(total * S), Math.ceil(logicalH * S));
+  const ctx = renderer.getContext();
+  ctx.scale(S, S);
+  ctx.setFillStyle('#EEF3F1'); ctx.setStrokeStyle('#EEF3F1');
+  const ink = { fillStyle: '#EEF3F1', strokeStyle: '#EEF3F1' };
+  const anchors: Strip['anchors'] = [];
+  const outBars: Strip['bars'] = [];
+  const notes: Strip['notes'] = [];
+  let x = 8, beat = 0;
+  bars.forEach((bar, i) => {
+    const w = widths[i];
+    const len = timeBeats(p, bar);
+    const barTime = timeOf(p, bar);
+    const [num, den] = barTime.split('/').map(Number);
+    outBars.push({ n: bar.n, beat, x, w });
+    ctx.setFont('JetBrains Mono, monospace', 11, 'normal');
+    ctx.setFillStyle('#6F8481');
+    ctx.fillText(String(bar.n), x + 4, 14);
+    ctx.setFillStyle('#A9B8B5');
+    ctx.setFont('Space Grotesk, sans-serif', 11, 'normal');
+    const k = Math.max(1, bar.chords.length);
+    bar.chords.forEach((c, ci) => ctx.fillText(c, x + 8 + ci * Math.floor((w - 16) / k), 30));
+    ctx.setFillStyle('#EEF3F1');
+    hands.forEach((hd, row) => {
+      const clef = hd === 'rh' ? 'treble' : 'bass';
+      const stave = new VF.Stave(x, TOP + row * ROW, w);
+      if (i === 0) { stave.addClef(clef); stave.addKeySignature(p.key); }
+      if (i === 0 || barTime !== timeOf(p, p.bars[bar.n - 2])) stave.addTimeSignature(barTime);
+      stave.setContext(ctx).draw();
+      let parsed: PNote[] = [];
+      try { parsed = parseHand(hd === 'rh' ? bar.rh : bar.lh); } catch { /* the verify screen shows why */ }
+      if (!parsed.length) { anchors.push({ beat, x: stave.getNoteStartX() + 10 }); return; }
+      const vn = parsed.map((hn) => {
+        const [, dur] = nearest(hn.beats);
+        if (hn.rest) { const r = new VF.StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${dur.replace('d', '')}r`, clef, ...(dur.endsWith('d') ? { dots: 1 } : {}) }); r.setStyle(ink); return r; }
+        const ks = hn.pitches.map((m) => keyName(m, flats));
+        const sn = new VF.StaveNote({ keys: ks.map((q) => q.key), duration: dur.replace('d', ''), clef, ...(dur.endsWith('d') ? { dots: 1 } : {}) });
+        ks.forEach((q, idx) => { if (q.acc) sn.addModifier(new VF.Accidental(q.acc), idx); });
+        if (dur.endsWith('d')) VF.Dot.buildAndAttach([sn], { all: true });
+        sn.setStyle(ink);
+        return sn;
+      });
+      const voice = new VF.Voice({ numBeats: num, beatValue: den }).setMode(VF.Voice.Mode.SOFT);
+      voice.addTickables(vn);
+      stave.setNoteStartX(stave.getNoteStartX() + 12);
+      const beams = VF.Beam.generateBeams(vn as never);
+      new VF.Formatter().joinVoices([voice]).formatToStave([voice], stave);
+      voice.draw(ctx, stave);
+      beams.forEach((bm) => { bm.setStyle(ink); bm.setContext(ctx).draw(); });
+      let t = beat;
+      parsed.forEach((hn, idx) => {
+        if (!hn.rest) {
+          const el = vn[idx].getSVGElement();
+          const ax = vn[idx].getAbsoluteX();
+          if (el) {
+            const have = notes.find((q) => Math.abs(q.beat - t) < 1e-6);
+            if (have) have.els.push(el); else notes.push({ beat: t, els: [el] });
+          }
+          if (!anchors.some((q) => Math.abs(q.beat - t) < 1e-6)) anchors.push({ beat: t, x: ax + 8 });
+        }
+        t += hn.beats;
+      });
+    });
+    beat += len;
+    x += w;
+  });
+  anchors.push({ beat, x: x - 6 });
+  anchors.sort((a, b) => a.beat - b.beat);
+  for (let i = 1; i < anchors.length; i++) if (anchors[i].x < anchors[i - 1].x + 1) anchors[i].x = anchors[i - 1].x + 1;
+  return { scale: S, width: total * S, height: logicalH * S, anchors, bars: outBars, notes };
+}
+
+const timeBeats = (p: Piece, b: Piece['bars'][number]) => lengthOf(p, b);

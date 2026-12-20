@@ -54,6 +54,7 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
         const label = hidden ? '·' : view === 'numbers' ? shown.map((c) => numeralOf(c, p.key)).join('  ') || '·' : shown.join('  ') || '·';
         const li = h('li', { class: `pcell${inRange ? '' : ' off'}${hidden ? ' faded' : ''}`, 'aria-label': hidden ? `Bar ${b.n}: hidden` : `Bar ${b.n}${b.time ? ` in ${b.time}` : ''}: ${b.chords.join(', ') || 'no chord'}` }, h('i', {}, b.time ? `${b.n} · ${b.time}` : String(b.n)), h('b', {}, label));
         if (hidden) li.addEventListener('click', () => { const bb = li.querySelector('b')!; bb.textContent = real; setTimeout(() => { if (li.isConnected) bb.textContent = '·'; }, 1800); });
+        li.addEventListener('click', () => { if (!hidden) pick(b.n); });
         cells.set(b.n, li);
         return li;
       }));
@@ -64,13 +65,27 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
       try {
         const { drawStaff } = await import('../ui/staff.ts');
         if (!alive) return;
-        marks = await drawStaff(staff, p, from, to);
+        marks = await drawStaff(staff, p, 1, p.bars.length);
+        marks.forEach((mk, n) => mk.addEventListener('click', () => pick(n)));
+        paintSel();
       } catch { staff.textContent = 'The staff view could not load. The chart view still works.'; }
     };
     const paintView = () => {
       grid.hidden = view === 'staff';
       staff.hidden = view !== 'staff';
-      if (view === 'staff') void drawStaffView(); else drawGrid();
+      if (view === 'staff') { if (!marks.size) void drawStaffView(); else paintSel(); } else drawGrid();
+    };
+    // Choosing a section: tap a bar, then tap another. Tap again to start over.
+    let firstTap = 0;
+    const paintSel = () => {
+      marks.forEach((mk, n) => mk.classList.toggle('out', n < from || n > to));
+      cells.forEach((c, n) => c.classList.toggle('off', n < from || n > to));
+    };
+    const pick = (n: number) => {
+      stop();
+      if (!firstTap) { firstTap = n; from = n; to = n; }
+      else { from = Math.min(firstTap, n); to = Math.max(firstTap, n); firstTap = 0; }
+      paintSel(); paintCtl();
     };
 
     const stop = () => { playing = false; cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); counter.textContent = ''; cells.forEach((c) => c.classList.remove('cur')); marks.forEach((m) => m.classList.remove('on')); lastBar = 0; paintCtl(); };
@@ -96,9 +111,6 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
       raf = requestAnimationFrame(tick);
       endTimer = window.setTimeout(() => { if (loop) { playing = false; play(); } else stop(); }, len + 250);
     };
-
-    const rangeRow = (label: string, get: () => number, set: (v: number) => void) => h('label', { class: 'slider-row' }, h('span', { class: 'lbl' }, `${label} ${get()}`),
-      h('input', { type: 'range', min: 1, max: p.bars.length, value: get(), 'aria-label': `${label} bar`, oninput: (e: Event) => { set(Number((e.target as HTMLInputElement).value)); if (from > to) { if (label === 'From') to = from; else from = to; } stop(); paintAll(); } }));
 
     const formStop = () => { forming = false; cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); counter.textContent = ''; cells.forEach((c) => c.classList.remove('cur')); };
     const keepForm = async () => {
@@ -140,11 +152,13 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
         segmented(LAYERS.filter((l) => !(l.id === 'melody' && p.kind === 'chart')).map((l) => ({ value: l.id, label: l.name })), layer, (v) => { layer = v as Layer; stop(); }, 'Layer'),
         h('p', { class: 'hint' }, LAYERS.find((l) => l.id === layer)!.what),
         h('div', { class: 'chips' }, SPEEDS.map((s) => chip(`${s}%`, { selected: s === speed, onclick: () => { speed = s; stop(); } })), chip(loop ? 'Loop on' : 'Loop', { selected: loop, onclick: () => { loop = !loop; paintCtl(); } })),
-        rangeRow('From', () => from, (v) => { from = v; }), rangeRow('To', () => to, (v) => { to = v; }),
+        h('div', { class: 'row' }, h('p', { class: 'lbl grow' }, from === 1 && to === p.bars.length ? 'Whole piece' : from === to ? `Bar ${from}${firstTap ? '. Tap the last bar.' : ''}` : `Bars ${from} to ${to}`), from === 1 && to === p.bars.length ? '' : chip('Whole piece', { onclick: () => { from = 1; to = p.bars.length; firstTap = 0; stop(); paintSel(); paintCtl(); } })),
+        h('p', { class: 'hint' }, 'Tap a bar to start a section, then tap the last bar.'),
         h('p', { class: 'lbl' }, 'Fade the chart'),
         segmented(FADES.map((f) => ({ value: String(f.level), label: f.name })), String(fade), (v) => { fade = Number(v) as FadeLevel; paintAll(); }, 'Chart fade'),
         h('p', { class: 'hint' }, FADES[fade].what + (fade > 0 ? ' Tap a hidden bar to peek.' : '')),
-        h('div', { class: 'row' }, button(playing ? 'Stop' : 'Play', { kind: 'primary', onclick: play }), forming ? '' : recBtn()),
+        hasNotes ? h('div', { class: 'row' }, button('Play along', { kind: 'primary', onclick: () => { stop(); location.hash = `#/play/along/${p.id}/${from}-${to}/rh`; } })) : h('p', { class: 'hint' }, 'Play along needs the notes. This piece holds chords only.'),
+        h('div', { class: 'row' }, button(playing ? 'Stop' : 'Hear it', { kind: 'secondary', onclick: play }), forming ? '' : recBtn()),
         h('div', { class: 'row' }, button(forming ? 'Stop and see the take' : 'Keep the form', { kind: forming ? 'secondary' : 'focus', onclick: () => { void keepForm(); } })),
         h('p', { class: 'hint' }, 'Keep the form: the band plays your chart for four choruses and you improvise. Nothing is judged while you play.'),
         h('p', { class: 'hint' }, `${bpm()} BPM. Playing here is through the phone's speaker, never MIDI out.`));

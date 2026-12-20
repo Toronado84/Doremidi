@@ -332,5 +332,22 @@ html[data-layout='compact-landscape'] .hear-options { grid-template-columns: rep
 
 /* Staff view follows the playing bar */
 .staff-inner { position: relative; }
-.scur { position: absolute; border: 2px solid transparent; border-radius: 10px; pointer-events: none; }
+.scur { position: absolute; border: 2px solid transparent; border-radius: 10px; cursor: pointer; }
+.scur.out { background: rgba(11, 17, 20, 0.55); }
 .scur.on { border-color: var(--teal); background: rgba(43, 196, 180, 0.08); }
+
+/* Play-along lane */
+.lane-wrap { background: var(--s1); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow: hidden; }
+.lane { display: block; }
+.pcell { cursor: pointer; }
+
+/* Play-along: a scrolling staff past a fixed now-line */
+.strip-wrap { position: relative; overflow: hidden; background: var(--s1); border: 1px solid var(--hairline); border-radius: var(--r-card); min-height: 200px; }
+.strip { position: relative; will-change: transform; width: max-content; }
+.strip svg { display: block; max-width: none; }
+.nowline { position: absolute; top: 0; bottom: 0; left: min(120px, 26%); width: 2px; background: #7FF0E1; pointer-events: none; }
+.curbar { position: absolute; top: 0; bottom: 0; background: rgba(43, 196, 180, 0.07); pointer-events: none; }
+.strip .st-hit, .strip .st-hit * { fill: #7FF0E1; stroke: #7FF0E1; }
+.strip .st-part, .strip .st-part * { fill: #A9B8B5; stroke: #A9B8B5; }
+.strip .st-miss, .strip .st-miss * { fill: #6F8481; stroke: #6F8481; }
+.strip .st-now, .strip .st-now * { fill: #F5A524; stroke: #F5A524; }

@@ -414,3 +414,12 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - Pieces that have right-hand notes now open on the Staff view, one bar to a line on a phone, with the chords small and quiet above each bar.
 - The playing bar is outlined on the staff and scrolled into view as the piece plays (also during Keep the form).
 - A chords-only piece says so on the Staff view instead of drawing empty staves.
+
+### Stage 9: Play-along
+- **Choose a section by tapping.** In the piece player, tap a bar on the staff (or the chart) and then the last bar. The From/To sliders are gone. "Whole piece" resets it.
+- **Play along** opens a scrolling staff: the notes of the chosen bars (right hand, left hand or both, on treble and bass staves) travel past a fixed now-line at the piece's tempo, with the current bar tinted.
+- Three modes: **Watch** (the app plays it and the notes light as they sound), **Keep time** (a one-bar count-in and a click, then you play and each note lights when you hit it close to where it is written), **Wait for me** (the staff holds on the next note until you play it, with no clock).
+- Feedback is plain and calm: how many notes landed, whether you ran early or late on average, and which bar to take slowly. No scores to chase.
+- A chosen section plays once as numbered, without the roadmap's repeats. Playing is through the phone speaker only; nothing is sent to MIDI out.
+- `[T]` 49: Keep time judges each key press against the click's heard time with a 200 ms window and does not yet correct for the piano's own latency. If it reads "early" or "late" for every piece, that is the latency, not you.
+- `[T]` 50: Reading notes from a photo is still done by Claude through the PIECE hand-off. The app does not read photos itself.

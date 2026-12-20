@@ -26,7 +26,7 @@ export interface Route {
 
 const SUBS: Record<string, readonly string[]> = {
   today: [],
-  play: ['free', 'drill', 'piece', 'loop', 'hear', 'deck'],
+  play: ['free', 'drill', 'piece', 'loop', 'hear', 'deck', 'along'],
   library: ['pieces', 'tunes', 'lessons', 'chunks', 'decks', 'course'],
   you: ['tendencies', 'skills', 'takes', 'goals', 'notebook', 'learning', 'calendar', 'notes', 'compare'],
   drawer: ['settings', 'diagnostics', 'import', 'data', 'kit'],
