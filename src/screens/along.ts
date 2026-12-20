@@ -18,7 +18,7 @@ const SPEEDS = [50, 70, 85, 100];
 export function mountAlong(root: HTMLElement, arg: string | null): () => void {
   const page = h('div', { class: 'page along' });
   root.append(page);
-  if (!document.getElementById('note-glow')) { const d = document.createElement('div'); d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="note-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>'; document.body.append(d.firstChild!); }
+  if (!document.getElementById('gem-hit')) { const d = document.createElement('div'); d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="note-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>'; document.body.append(d.firstChild!); }
   let alive = true, raf = 0, endTimer = 0, offNote = () => {};
   const [id = '', span = '', handArg = 'rh'] = (arg ?? '').split('/');
   void (async () => {
@@ -45,35 +45,39 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
     const strip = h('div', { class: 'strip' });
     const halo = h('div', { class: 'halo', 'aria-hidden': 'true' });
     const beam = h('div', { class: 'nowline', 'aria-hidden': 'true' });
-    const goBtn = h('button', { type: 'button', class: 'go-ring', onclick: () => begin() }, h('i', { 'aria-hidden': 'true' }), h('span', {}, 'Start'));
-    const wrap = h('div', { class: 'strip-wrap' }, strip, halo, beam, goBtn);
+    const clip = h('div', { class: 'strip-clip' }, strip);
+    const pool = [0, 1, 2, 3].map(() => h('div', { class: 'receptor', hidden: true, 'aria-hidden': 'true' }));
+    const wrap = h('div', { class: 'strip-wrap' }, clip, halo, beam, ...pool);
+    let recId = -2;
     const status = h('p', { class: 'counter mono grow', 'aria-live': 'off' }, '');
     const threadFill = h('i', {});
-    const stopBtn = button('Stop', { kind: 'quiet', onclick: () => begin() });
+    const act = button('Start', { kind: 'primary', class: 'act', onclick: () => begin() });
     const heard = h('p', { class: 'hint mono keys-say' }, '');
     const lo = Math.floor((score.lo - 1) / 12) * 12, hi = lo + 12 * Math.max(2, Math.ceil((score.hi - lo + 1) / 12));
-    const piano = new Piano(lo, hi);
+    const wide = score.hi - score.lo > 34;
+    let pLo = wide ? Math.floor((score.lo - 1) / 12) * 12 : lo;
+    const piano = new Piano(pLo, wide ? pLo + 36 : hi);
     const stage = h('section', { class: 'stage' },
-      h('div', { class: 'stage-top' }, status, h('div', { class: 'sthread', 'aria-hidden': 'true' }, threadFill), stopBtn),
+      h('div', { class: 'stage-top' }, status, h('div', { class: 'sthread', 'aria-hidden': 'true' }, threadFill), act),
       wrap, h('div', { class: 'stage-keys' }, piano.svg as unknown as HTMLElement, heard));
     const result = h('div', { class: 'stack' });
     const ctl = h('div', { class: 'stack' });
     const trail: boolean[] = [];
     let litSig = '';
-    let st: Strip | null = null, noteTarget: number[] = [], applied: string[] = [], curEl: HTMLElement | null = null, curN = -1;
+    let st: Strip | null = null, noteTarget: number[] = [], applied: string[] = [], pastOn: boolean[] = [], curEl: HTMLElement | null = null, curN = -1;
     const sc = () => 62 * (st?.scale ?? 1.5);   // px per beat, outside the drawn range
-    const nowX = () => Math.min(120, Math.round(wrap.clientWidth * 0.26));
+    const nowX = () => Math.min(150, Math.round(wrap.clientWidth * 0.3));
 
     const paintStrip = async () => {
       strip.textContent = 'Drawing the staff…';
       try {
         const { drawStrip } = await import('../ui/staff.ts');
         if (!alive) return;
-        st = await drawStrip(strip, p, from, to, hand, window.innerHeight < 500 ? 1.1 : 1.5);
+        st = await drawStrip(strip, p, from, to, hand, window.innerHeight < 500 ? (hand === 'both' ? 0.95 : 1.15) : hand === 'both' ? 1.3 : 1.7);
         curEl = h('div', { class: 'curbar' }); strip.append(curEl); curN = -1;
         wrap.style.height = `${Math.ceil(st.height)}px`;
         noteTarget = st.notes.map((nn) => score.targets.findIndex((t) => Math.abs(t.beat - nn.beat) < 1e-6));
-        applied = st.notes.map(() => '');
+        applied = st.notes.map(() => ''); pastOn = st.notes.map(() => false);
       } catch { strip.textContent = 'The staff could not be drawn here. The piece player still works.'; }
     };
     /** Where a point in time sits on the strip. Notes sit exactly on the line at their beat; in between it glides. */
@@ -91,6 +95,8 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
       if (cur && cur.n !== curN && curEl) { curN = cur.n; curEl.style.left = `${cur.x * st.scale}px`; curEl.style.width = `${cur.w * st.scale}px`; }
       st.notes.forEach((nn, k) => {
         const i = noteTarget[k];
+        const gone = running && i >= 0 && score.targets[i].beat < pos - 1.1;
+        if (gone !== pastOn[k]) { pastOn[k] = gone; nn.els.forEach((el) => el.classList.toggle('past', gone)); }
         let s2 = 'pending';
         if (i >= 0) {
           if (matcher) s2 = matcher.statusOf(i);
@@ -118,8 +124,24 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
       if (running && upNext && upNext.beat - pos < 2.2) for (const n of upNext.notes) lit.push({ note: n, state: 'target', degree: null });
       const sounding = mode === 'hear' ? (running ? score.targets.filter((t) => t.beat <= pos && pos < t.beat + t.beats).flatMap((t) => t.notes) : []) : app.sounding().map((k) => k.note);
       for (const n of sounding) { const j = lit.findIndex((q) => q.note === n); const key: LitKey = { note: n, state: 'chord', degree: noteName(n, flats).replace(/\d/, '') }; if (j >= 0) lit[j] = key; else lit.push(key); }
+      if (wide && lit.length) {
+        const mid = lit.reduce((a, q) => a + q.note, 0) / lit.length;
+        if (mid < pLo + 5 || mid > pLo + 31) { pLo = Math.max(Math.floor((score.lo - 1) / 12) * 12, Math.floor((mid - 18) / 12) * 12); piano.show(pLo, pLo + 36); litSig = ''; }
+      }
       const sig = lit.map((q) => `${q.note}${q.state}`).join(',');
       if (sig !== litSig) { litSig = sig; piano.render(lit, null); }
+      // strike zone: a ring on the line where the next note will land
+      const nextId = upNext && running && upNext.beat - pos < 2.2 ? upNext.id : -1;
+      if (nextId !== recId) {
+        recId = nextId;
+        const wr = wrap.getBoundingClientRect();
+        pool.forEach((r, k) => {
+          const el = nextId >= 0 ? st!.notes.find((q) => Math.abs(q.beat - upNext!.beat) < 1e-6)?.els[0] : undefined;
+          const ys = el ? [...(st!.notes.find((q) => Math.abs(q.beat - upNext!.beat) < 1e-6)?.els ?? [])].map((e) => { const b = e.getBoundingClientRect(); return b.top - wr.top + b.height / 2; }) : [];
+          r.hidden = k >= ys.length;
+          if (!r.hidden) r.style.top = `${Math.round(ys[k])}px`;
+        });
+      }
       const held = app.sounding().map((k) => noteName(k.note, flats)).join('  ');
       if (heard.textContent !== held) heard.textContent = held;
       status.textContent = pos < 0 ? `Count-in ${Math.ceil(-pos)}` : cur ? `Bar ${cur.n} · bars ${from}–${to}` : '';
@@ -130,8 +152,9 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
       if (!el || calm) return;
       const r = el.getBoundingClientRect(), sr = strip.getBoundingClientRect();
       const b = h('div', { class: 'burst', style: `left:${Math.round(r.left - sr.left + r.width / 2)}px;top:${Math.round(r.top - sr.top + r.height / 2)}px` });
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.4; b.append(h('i', { class: 'spark', style: `--dx:${Math.round(Math.cos(a) * 34)}px;--dy:${Math.round(Math.sin(a) * 30 - 10)}px` })); }
       strip.append(b);
-      window.setTimeout(() => b.remove(), 800);
+      window.setTimeout(() => b.remove(), 900);
     };
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -196,8 +219,8 @@ export function mountAlong(root: HTMLElement, arg: string | null): () => void {
     const rebuild = () => { stop(); score = scoreOf(p, [from, to], hand); pos = 0; void paintStrip(); };
     const noNotes = !score.targets.length;
     function paintCtl() {
-      goBtn.hidden = running; stopBtn.hidden = !running;
-      (goBtn.querySelector('span') as HTMLElement).textContent = mode === 'hear' ? 'Play' : result.childElementCount ? 'Again' : 'Start';
+      act.className = `btn ${running ? 'secondary' : 'primary'} act`;
+      (act.querySelector('span') as HTMLElement).textContent = running ? 'Stop' : mode === 'hear' ? 'Play' : result.childElementCount ? 'Again' : 'Start';
       const hasLh = p.bars.some((b) => b.lh.trim());
       ctl.replaceChildren(
         segmented([{ value: 'rh', label: 'Right' }, ...(hasLh ? [{ value: 'lh', label: 'Left' }, { value: 'both', label: 'Both' }] : [])], hand, (v) => { hand = v as Hand; rebuild(); },'Hand'),

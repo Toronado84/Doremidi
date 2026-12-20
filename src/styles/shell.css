@@ -415,4 +415,35 @@ html[data-layout='compact-landscape'] .along-grid { grid-template-columns: minma
 @keyframes bloom { from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .strip .burst { display: none; } .strip .fresh .vf-notehead { filter: none; } }
 html[data-layout='compact-landscape'] .stage .strip-wrap { min-height: 150px; }
-html[data-layout='compact-landscape'] .stage-keys .piano { height: clamp(70px, 22vh, 100px); }
+html[data-layout='compact-landscape'] .stage-keys .piano { height: auto; max-height: 96px; }
+
+/* ---- The sheet as a game track: cool gems, fading edges, strike zone ---- */
+.strip-clip { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 86%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 86%, transparent 100%); }
+.stage .strip-wrap { min-height: 150px; }
+.stage .nowline { left: min(150px, 30%); }
+.halo { left: min(150px, 30%); }
+.act { min-width: 96px; }
+/* heads: a pale teal gem for the right hand, a softer one for the left; stems and beams cool white */
+.strip .vf-stavenote:not([class*='st-']) .vf-notehead path { fill: url(#gem-rh); }
+.strip .vf-stavenote.lh:not([class*='st-']) .vf-notehead path { fill: url(#gem-lh); }
+.strip .vf-stavenote:not([class*='st-']) .vf-stem path { stroke: #CFEFEA; }
+.strip .vf-stavenote.lh:not([class*='st-']) .vf-stem path { stroke: #8FA6A2; }
+.strip .vf-beam path { fill: #CFEFEA; stroke: #CFEFEA; }
+.strip .vf-stavenote { transition: opacity 400ms ease; }
+.strip .vf-stavenote.past { opacity: 0.32; }
+/* states: stronger than the defaults above */
+.strip .vf-stavenote.st-near .vf-notehead path { fill: #2BC4B4; stroke: #2BC4B4; filter: url(#note-glow); }
+.strip .vf-stavenote.st-near .vf-stem path { stroke: #2BC4B4; }
+.strip .vf-stavenote.st-hit .vf-notehead path { fill: url(#gem-hit); stroke: #7FF0E1; }
+.strip .vf-stavenote.st-hit .vf-stem path { stroke: #7FF0E1; }
+.strip .vf-stavenote.st-miss .vf-notehead path, .strip .vf-stavenote.st-miss .vf-stem path { fill: #6F8481; stroke: #6F8481; }
+.strip .vf-stavenote.st-part .vf-notehead path, .strip .vf-stavenote.st-part .vf-stem path { fill: #A9B8B5; stroke: #A9B8B5; }
+.strip .vf-stavenote.st-now .vf-notehead path, .strip .vf-stavenote.st-now .vf-stem path { fill: #F5A524; stroke: #F5A524; filter: url(#note-glow); }
+.strip .vf-stavenote.fresh .vf-notehead path { filter: url(#note-glow); }
+.receptor { position: absolute; left: min(150px, 30%); width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px dashed rgba(127, 240, 225, 0.8); background: radial-gradient(closest-side, rgba(43, 196, 180, 0.25), transparent); pointer-events: none; z-index: 2; transition: top 140ms ease-out; }
+.receptor[hidden] { display: none; }
+.burst .spark { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2px; border-radius: 50%; background: #7FF0E1; animation: spark 800ms ease-out forwards; }
+@keyframes spark { from { transform: translate(0, 0) scale(1); opacity: 0.9; } to { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0; } }
+.strip .burst { animation: bloom 650ms ease-out forwards; }
+.stage-keys .piano { height: auto; max-height: 150px; }
+@media (prefers-reduced-motion: reduce) { .receptor { transition: none; } .burst .spark { display: none; } }

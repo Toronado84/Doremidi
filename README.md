@@ -445,3 +445,9 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - **Play-along is a stage.** The scrolling staff sits above the same keyboard as the Play page. Notes brighten as they near the now-line; the line breathes softly with the beat; a soft ring opens and fades where a note is hit; missed notes dim to Mute; the halo behind the line follows how the last four notes went. The keyboard shows the next notes as dashed outlines and what you are playing as lit keys with their names. A thread at the top fills as the section goes by. One big Start ring replaces the old button, and in landscape the controls sit beside the stage.
 - Motion is eased fades and slow glows only: nothing flashes or strobes, there are no streak counters, and `prefers-reduced-motion` turns the rings and the beat breathing off.
 - Amber is used once, for the note Wait for me is holding on.
+
+### The sheet as a game track
+- Notes are drawn as cool gems: a pale teal head for the right hand, a softer grey-teal one for the left, cool-white stems and beams. Staff lines are quieter, so the notes carry the screen.
+- The track fades at both edges; notes that have gone past dim; the next notes brighten and glow; a dashed strike ring sits on the line at the pitch of the next note; a hit opens a ring with a few small sparks and turns the note a bright teal gem. A missed note dims to Mute. Amber stays reserved for the note Wait for me is holding on.
+- Chord names sit over the beat they start on. The staff is drawn larger (right hand alone is bigger than both hands) and the Start button moved to the top of the stage so it never covers the notes.
+- The keyboard fits the piece's range; for a piece that spans more than three octaves it shows a three-octave window that follows the next notes.

@@ -111,7 +111,7 @@ export async function drawStrip(host: HTMLElement, p: Piece, from: number, to: n
   const flats = FLAT_KEYS.includes(p.key);
   const PPB = 62;                      // logical px per beat
   const hands: ('rh' | 'lh')[] = hand === 'both' ? ['rh', 'lh'] : [hand];
-  const ROW = 120, TOP = 40;
+  const ROW = 108, TOP = 36;
   const logicalH = TOP + hands.length * ROW + 10;
   const bars = p.bars.filter((b) => b.n >= from && b.n <= to);
   const widths = bars.map((b, i) => Math.max(96, timeBeats(p, b) * PPB) + (i === 0 ? 70 : 0));
@@ -135,11 +135,7 @@ export async function drawStrip(host: HTMLElement, p: Piece, from: number, to: n
     ctx.setFont('JetBrains Mono, monospace', 11, 'normal');
     ctx.setFillStyle('#6F8481');
     ctx.fillText(String(bar.n), x + 4, 14);
-    ctx.setFillStyle('#A9B8B5');
-    ctx.setFont('Space Grotesk, sans-serif', 11, 'normal');
-    const k = Math.max(1, bar.chords.length);
-    bar.chords.forEach((c, ci) => ctx.fillText(c, x + 8 + ci * Math.floor((w - 16) / k), 30));
-    ctx.setFillStyle('#EEF3F1');
+    const barAnchors: { beat: number; x: number }[] = [];
     hands.forEach((hd, row) => {
       const clef = hd === 'rh' ? 'treble' : 'bass';
       const stave = new VF.Stave(x, TOP + row * ROW, w);
@@ -148,7 +144,7 @@ export async function drawStrip(host: HTMLElement, p: Piece, from: number, to: n
       stave.setContext(ctx).draw();
       let parsed: PNote[] = [];
       try { parsed = parseHand(hd === 'rh' ? bar.rh : bar.lh); } catch { /* the verify screen shows why */ }
-      if (!parsed.length) { anchors.push({ beat, x: stave.getNoteStartX() + 10 }); return; }
+      if (!parsed.length) { anchors.push({ beat, x: stave.getNoteStartX() + 10 }); barAnchors.push({ beat, x: stave.getNoteStartX() + 6 }); return; }
       const vn = parsed.map((hn) => {
         const [, dur] = nearest(hn.beats);
         if (hn.rest) { const r = new VF.StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${dur.replace('d', '')}r`, clef, ...(dur.endsWith('d') ? { dots: 1 } : {}) }); r.setStyle(ink); return r; }
@@ -172,14 +168,25 @@ export async function drawStrip(host: HTMLElement, p: Piece, from: number, to: n
           const el = vn[idx].getSVGElement();
           const ax = vn[idx].getAbsoluteX();
           if (el) {
+            if (hd === 'lh') el.classList.add('lh');
             const have = notes.find((q) => Math.abs(q.beat - t) < 1e-6);
             if (have) have.els.push(el); else notes.push({ beat: t, els: [el] });
           }
           if (!anchors.some((q) => Math.abs(q.beat - t) < 1e-6)) anchors.push({ beat: t, x: ax + 8 });
+          barAnchors.push({ beat: t, x: ax });
         }
         t += hn.beats;
       });
     });
+    // Chord names sit over the beat they start on, small and cool.
+    ctx.setFont('Space Grotesk, sans-serif', 13, 'normal'); ctx.setFillStyle('#A9B8B5');
+    const kk = Math.max(1, bar.chords.length);
+    bar.chords.forEach((c, ci) => {
+      const cb = beat + (ci * len) / kk;
+      const near = barAnchors.filter((q) => q.beat <= cb + 1e-6).sort((q1, q2) => q2.beat - q1.beat)[0];
+      ctx.fillText(c, (near ? near.x : x + 70) - 2, 30);
+    });
+    ctx.setFillStyle('#EEF3F1');
     beat += len;
     x += w;
   });
