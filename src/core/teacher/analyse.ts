@@ -8,6 +8,7 @@ import { pitchMetrics } from './metrics/pitch.ts';
 import { dynamicsMetrics } from './metrics/dynamics.ts';
 import { chordsMetrics } from './metrics/chords.ts';
 import { pedalMetrics } from './metrics/pedal.ts';
+import { improvMetrics, rutOf, gramText } from './metrics/improv.ts';
 import { conditional, contrast } from './contrast.ts';
 import { classify, isPlateau, persistence, priorityOf } from './diagnose.ts';
 import { T, timingThreshold, type Confidence } from './thresholds.ts';
@@ -195,6 +196,37 @@ export function analyseTake(take: Take, opts: AnalyseOpts = {}): Analysis {
     findings.push({ id: 'pedal.clean', metric: 'pedal.clean', scope: {}, value: pedal.cleanChanges.clean, unit: `of ${pedal.cleanChanges.of} chord changes with a clean pedal`, effect: 1, n: pedal.cleanChanges.of, confidence: 'high', kind: 'strength', evidence: [] });
   }
 
+  // ---------- improvisation over the grid (A4.7): only when the take's aim is to improvise ----------
+  const improv = ref && take.aim === 'improv' ? improvMetrics(notes, ref) : null;
+  if (improv && improv.n >= 8) {
+    const mk = (id: string, value: number, unit: string, n: number, kind: Finding['kind'], effect: number, conf: Finding['confidence'] = 'medium'): void => {
+      findings.push({ id, metric: id, scope: {}, value, unit, effect, n, confidence: conf, kind, evidence: [] });
+    };
+    const c = improv.ctStrong;
+    if (c.of >= 6) {
+      const r = c.yes / c.of;
+      if (r < 0.5) mk('improv.ct', c.yes, `of ${c.of} notes on beats 1 and 3 were chord tones`, c.of, 'issue', (0.6 - r) / 0.3, c.of >= 12 ? 'high' : 'medium');
+      else if (r >= 0.8) mk('improv.ct', c.yes, `of ${c.of} notes on beats 1 and 3 were chord tones`, c.of, 'strength', r, 'high');
+    }
+    const g = improv.guide;
+    if (g.of >= 3) {
+      const r = g.yes / g.of;
+      if (r < 0.4) mk('improv.guide', g.yes, `of ${g.of} chord changes started on a 3rd or 7th`, g.of, 'issue', (0.6 - r) / 0.3);
+      else if (r >= 0.7) mk('improv.guide', g.yes, `of ${g.of} chord changes started on a 3rd or 7th`, g.of, 'strength', r);
+    }
+    if (improv.startBeat.allOnOne) mk('improv.start', improv.startBeat.phrases, 'phrases, every one starting on beat 1', improv.startBeat.phrases, 'issue', 1);
+    if (improv.space.restShare < 0.12 && improv.n >= 20) mk('improv.space', Math.round(improv.space.restShare * 100), 'per cent of the take was silent', improv.n, 'issue', 0.9);
+    if (improv.outside.count >= 4 && improv.outside.count / improv.n > 0.25 && improv.outside.resolved / improv.outside.count < 0.5) mk('improv.outside', improv.outside.count, `notes outside the chord scale, ${improv.outside.resolved} resolved by step`, improv.n, 'issue', 0.8);
+    if (improv.n >= 20 && improv.rhythm.entropy < 0.9) mk('improv.vocab', improv.rhythm.entropy, 'bits of rhythm variety (low means the same rhythm over and over)', improv.n, 'issue', 0.7);
+    if (ref!.chunkId === 'piece' && improv.form.choruses >= 2) {
+      const fm = improv.form;
+      if (fm.landed / fm.choruses < 0.5) mk('improv.form', fm.landed, `of ${fm.choruses} choruses came back in on a chord tone at the top`, fm.choruses, 'issue', 0.9);
+      else if (fm.landed === fm.choruses) mk('improv.form', fm.landed, `of ${fm.choruses} choruses came back in on a chord tone at the top`, fm.choruses, 'strength', 1);
+    }
+    const rut = rutOf(improv.grams, history.map((h) => h.metrics.improv?.grams ?? []));
+    if (rut) { const f: Finding = { id: 'improv.rut', metric: 'improv.rut', scope: {}, value: rut.takes, unit: `takes with the same shape ${gramText(rut.seq)}`, effect: 1, n: rut.takes, confidence: 'medium', kind: 'issue', evidence: [] }; findings.push(f); }
+  }
+
   // ---------- against the last take (A6.1 Compare): an improvement is a strength ----------
   const offAbs = timing && timing.offset.n >= T.MIN_ONSETS ? Math.abs(timing.offset.mean) : null;
   if (prev && offAbs !== null && prev.metrics.offAbs !== null && prev.metrics.onsets >= T.MIN_ONSETS && prev.metrics.offAbs - offAbs >= Math.max(10, thr / 2)) {
@@ -218,6 +250,7 @@ export function analyseTake(take: Take, opts: AnalyseOpts = {}): Analysis {
     notes: (f) => f.metric === 'pitch.wrong' || f.metric === 'pitch.missed',
     dynamics: (f) => f.metric.startsWith('vel.'),
     'guide-tones': (f) => f.metric === 'guide.land' || f.metric === 'voiceLeading',
+    improv: (f) => f.metric.startsWith('improv.'),
   };
   const aimPick = take.aim && AIM[take.aim] ? (issues.find(AIM[take.aim]) ?? strengths.find(AIM[take.aim])) : undefined;
 
@@ -249,6 +282,7 @@ export function analyseTake(take: Take, opts: AnalyseOpts = {}): Analysis {
     spreadMedian: chords.spread ? Math.round(chords.spread.medianMs) : null,
     pedalClean: pedal.cleanChanges ? pedal.cleanChanges.clean / pedal.cleanChanges.of : null,
     pedalShare: pedal.share,
+    ...(improv ? { improv } : {}),
     pedal: { mode: pedal.mode, presses: pedal.presses, share: Math.round(pedal.share * 100) / 100, clean: pedal.cleanChanges ? [pedal.cleanChanges.clean, pedal.cleanChanges.of] : null, blur: pedal.blur ? [pedal.blur.count, pedal.blur.of] : null, sostenuto: pedal.sostenuto, soft: pedal.una, range: pedal.sustainRange },
   };
   const flags: string[] = [];

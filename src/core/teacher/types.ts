@@ -1,5 +1,6 @@
 // The shapes the Teacher Engine passes around (spec A5.1 and A6). No DOM, no storage.
 import type { Confidence } from './thresholds.ts';
+import type { ImprovMetrics } from './metrics/improv.ts';
 
 export type ProblemType = 'knowledge' | 'coordination' | 'reading' | 'attention' | 'feel';
 export const PROBLEM_WORD: Record<ProblemType, string> = {
@@ -79,6 +80,8 @@ export interface CompactMetrics {
   spreadMedian: number | null;
   pedalClean: number | null;
   pedalShare: number;
+  /** Improvisation facts, only for takes with the improvise aim (A4.7). */
+  improv?: ImprovMetrics;
   /** Pedal facts for the brief to Claude: CC64 sustain, CC66 sostenuto, CC67 soft. */
   pedal?: { mode: 'none' | 'switch' | 'continuous'; presses: number; share: number; clean: [number, number] | null; blur: [number, number] | null; sostenuto: number; soft: number; range: [number, number] | null };
 }

@@ -41,6 +41,8 @@ export interface Piece {
   /** Layers Alex has marked as learned (A8.4). */
   layersDone?: string[];
   lastPlayed?: number;
+  /** Alex's boss tune: the one he is taking all eight rungs on (Stage 8). */
+  boss?: boolean;
 }
 
 export class PieceError extends Error {}

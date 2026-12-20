@@ -29,6 +29,7 @@ export function takeBlock(take: Take, a: Analysis, d: Debrief, o: TakeBlockOpts 
       ...(f.type ? { type: f.type } : {}), ...(f.plateau ? { plateau: true } : {}), ...(f.kind === 'strength' ? { strength: true } : {}),
     })),
     ...(a.metrics.pedal && (a.metrics.pedal.presses || a.metrics.pedal.sostenuto || a.metrics.pedal.soft) ? { pedal: a.metrics.pedal } : {}),
+    ...(a.metrics.improv ? { improv: { notes: a.metrics.improv.n, ctStrong: a.metrics.improv.ctStrong, guide: a.metrics.improv.guide, approach: a.metrics.improv.approach, extensions: a.metrics.improv.extensions, outside: a.metrics.improv.outside, rhythm: a.metrics.improv.rhythm, startBeat: a.metrics.improv.startBeat.hist, space: a.metrics.improv.space, motifs: a.metrics.improv.motif.repeated, contour: a.metrics.improv.contour } } : {}),
     bars: a.bars.map((b) => ({ n: b.bar, off: b.offMs, wrong: b.wrong, vel: b.vel })),
     history: (o.history ?? []).slice(-4).map((h) => ({ date: ymd(h.startedAt), ref: h.refId ?? null, off: h.metrics.offAbs, ct: h.metrics.guideShare === null ? null : Math.round(h.metrics.guideShare * 100) / 100 })),
     tendencies: [],

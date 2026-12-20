@@ -23,7 +23,7 @@ Warm-up 3-6 items, drills 1-3. A plan steers the week; it never marks mastery.
 SECOND-EAR-SET v1
 {"week_of":"YYYY-MM-DD","chapter":"Levine Ch 2 · <title>","tune":"<title>",
  "chunk":"<chunk id>","phrase_hint":"…","keys":["Db","Ab"],"note":""}
-Chunk ids: maj-251, min-251, turnaround, iii-vi-ii-v, backdoor, tritone-251, blues-9-12, modal-vamp.
+Chunk ids: maj-251, min-251, turnaround, iii-vi-ii-v, backdoor, tritone-251, blues-9-12, modal-vamp, blues-1-4, blues-5-8, rhythm-bridge, minor-bvi, falling-fifths, major-thirds, ii-v-to-vi, stepping-down, minor-i-iv, lydian-lift, min-tritone, dom-vamp.
 Tune and chapter are references only: never send melody or book text.
 
 ## NOTE (a note for the notebook, after a weekly lesson or any chat)

@@ -66,6 +66,78 @@ export const CHUNKS: Chunk[] = [
     what: 'One chord for a long time: the colour comes from the line, not the changes.',
     heardIn: ['So What', 'Impressions', 'Maiden Voyage'],
   },
+  {
+    id: 'blues-1-4', name: 'Blues bars 1-4', minor: false,
+    bars: [[[0, '7', 'I7']], [[5, '7', 'IV7']], [[0, '7', 'I7']], [[0, '7', 'I7']]],
+    what: 'The start of the blues: home, the step up to IV, and back.',
+    heardIn: ['Billie’s Bounce', 'Now’s the Time', 'Straight, No Chaser'],
+  },
+  {
+    id: 'blues-5-8', name: 'Blues bars 5-8', minor: false,
+    bars: [[[5, '7', 'IV7']], [[5, '7', 'IV7']], [[0, '7', 'I7']], [[9, '7', 'VI7']]],
+    what: 'The middle of the blues: two bars on IV, home, then VI7 pulling toward ii.',
+    heardIn: ['Billie’s Bounce', 'Tenor Madness', 'Blue Monk'],
+  },
+  {
+    id: 'rhythm-bridge', name: 'Dominant chain (rhythm bridge)', minor: false,
+    bars: [[[4, '7', 'III7']], [[9, '7', 'VI7']], [[2, '7', 'II7']], [[7, '7', 'V7']]],
+    what: 'Four dominants in a row, each a fifth below the last. Hear the pull, not the names.',
+    heardIn: ['I Got Rhythm', 'Oleo', 'Anthropology'],
+  },
+  {
+    id: 'minor-bvi', name: 'Minor with ♭VI', minor: true,
+    bars: [[[0, 'm7', 'i–7']], [[8, 'maj7', '♭VI∆7']], [[2, 'm7b5', 'iiø7'], [7, '7', 'V7']], [[0, 'm7', 'i–7']]],
+    what: 'A minor home that drops to ♭VI, then the ii-V back: the darker cadence.',
+    heardIn: ['Beautiful Love', 'Black Orpheus', 'Alone Together'],
+  },
+  {
+    id: 'falling-fifths', name: 'Falling fifths (8 bars)', minor: false,
+    bars: [[[2, 'm7', 'ii–7']], [[7, '7', 'V7']], [[0, 'maj7', 'I∆7']], [[5, 'maj7', 'IV∆7']], [[11, 'm7b5', 'viiø7']], [[4, '7', 'III7']], [[9, 'm7', 'vi–7']], [[9, 'm7', 'vi–7']]],
+    what: 'The chords fall by fifths all the way round, major then relative minor.',
+    heardIn: ['Autumn Leaves', 'Fly Me to the Moon', 'All the Things You Are'],
+  },
+  {
+    id: 'major-thirds', name: 'Major-thirds cycle', minor: false,
+    bars: [[[0, 'maj7', 'I∆7'], [3, '7', '♭III7']], [[8, 'maj7', '♭VI∆7'], [11, '7', '♭II7']], [[4, 'maj7', 'III∆7']], [[10, 'm7', 'vii–7'], [3, '7', '♭III7']]],
+    what: 'Three keys a major third apart, each reached by its own V7. Slow it right down.',
+    heardIn: ['Giant Steps', 'Countdown'],
+  },
+  {
+    id: 'ii-v-to-vi', name: 'ii-V to the relative minor', minor: false,
+    bars: [[[11, 'm7b5', 'viiø7']], [[4, '7', 'III7']], [[9, 'm7', 'vi–7']], [[9, 'm7', 'vi–7']]],
+    what: 'A minor ii-V that lands on vi: home for a moment, in another key.',
+    heardIn: ['Autumn Leaves', 'On Green Dolphin Street', 'There Will Never Be Another You'],
+  },
+  {
+    id: 'stepping-down', name: 'I-iii-vi-ii-V', minor: false,
+    bars: [[[0, 'maj7', 'I∆7']], [[4, 'm7', 'iii–7']], [[9, 'm7', 'vi–7']], [[2, 'm7', 'ii–7'], [7, '7', 'V7']]],
+    what: 'A ballad shape: step down through the diatonic chords, then the ii-V home.',
+    heardIn: ['Misty', 'The Way You Look Tonight', 'Moon River'],
+  },
+  {
+    id: 'minor-i-iv', name: 'Minor i-iv vamp', minor: true,
+    bars: [[[0, 'm7', 'i–7']], [[5, 'm7', 'iv–7']], [[0, 'm7', 'i–7']], [[5, 'm7', 'iv–7']]],
+    what: 'Two minor chords a fourth apart: the colour of a slow groove.',
+    heardIn: ['Footprints', 'Impressions', 'Cantaloupe Island'],
+  },
+  {
+    id: 'lydian-lift', name: 'Lydian lift I∆7-II7', minor: false,
+    bars: [[[0, 'maj7', 'I∆7']], [[2, '7', 'II7']], [[0, 'maj7', 'I∆7']], [[2, '7', 'II7']]],
+    what: 'Home, then II7 on top: the raised fourth (♯11) is the sound of this lift.',
+    heardIn: ['The Girl from Ipanema', 'Lazy Bird', 'Isn’t She Lovely'],
+  },
+  {
+    id: 'min-tritone', name: 'Minor ii-♭II7-i', minor: true,
+    bars: [[[2, 'm7b5', 'iiø7']], [[1, '7', '♭II7']], [[0, 'm7', 'i–7']], [[0, 'm7', 'i–7']]],
+    what: 'The minor cadence with the dominant swapped for ♭II7: the bass slides down by half steps.',
+    heardIn: ['Blue Bossa', 'Besame Mucho', 'Wave'],
+  },
+  {
+    id: 'dom-vamp', name: 'Dominant vamp', minor: false,
+    bars: [[[0, '7', 'I7']], [[0, '7', 'I7']], [[0, '7', 'I7']], [[0, '7', 'I7']]],
+    what: 'One dominant chord and a groove. The 3rd and ♭7 do all the work; the rest is colour.',
+    heardIn: ['Watermelon Man', 'Chameleon', 'Sidewinder'],
+  },
 ];
 
 export const chunkById = (id: string) => CHUNKS.find((c) => c.id === id) ?? null;

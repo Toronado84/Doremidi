@@ -23,7 +23,10 @@ export interface GridRef {
 export const bpmOf = (r: GridRef) => 60000 / r.beatMs;
 
 /** `refId` is `chunk:<id>`; the key is `take.key`; the grid comes from `take.grid`. Null for free play. */
-export function gridRefFor(take: Pick<Take, 'refId' | 'key' | 'grid' | 'tempo'>): GridRef | null {
+export function gridRefFor(take: Pick<Take, 'refId' | 'key' | 'grid' | 'tempo'> & { gridChords?: Take['gridChords'] }): GridRef | null {
+  if (take.refId?.startsWith('piece:') && take.grid && take.gridChords?.length) {
+    return { kind: 'grid', beatMs: take.grid.beatMs, startMs: take.grid.startMs, countInBars: take.grid.countInBars, loopBars: take.grid.loopBars, chunkId: 'piece', key: isKey(take.key) ? take.key : 'C', bars: take.gridChords };
+  }
   if (!take.grid || !take.refId?.startsWith('chunk:') || !take.key || !isKey(take.key)) return null;
   const chunk = chunkById(take.refId.slice(6));
   if (!chunk) return null;

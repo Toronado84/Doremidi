@@ -18,6 +18,8 @@ export interface Take {
   bars?: [number, number];
   /** Where the band's grid sits in this take (loops with the band): ms from take start to bar 1, which is the count-in. */
   grid?: { startMs: number; beatMs: number; countInBars: number; loopBars: number };
+  /** The chords of one chorus, for a take over a piece: what the band played. */
+  gridChords?: { root: number; quality: 'maj7' | 'm7' | '7' | 'm7b5' }[][];
   mode: 'click' | 'freetime';
   aim?: string;
   handSplit?: number;

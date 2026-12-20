@@ -51,6 +51,7 @@ const WORDS: Record<string, string> = {
   'offset.mean': 'Timing', 'offset.steady': 'Steadiness', 'pitch.wrong': 'Wrong notes', 'pitch.missed': 'Missed notes', 'guide.land': 'Landing the guide tones',
   'vel.range': 'Dynamics', 'vel.evenness': 'Even touch', 'chord.spread': 'Chords that roll', 'chord.handSync': 'Hands together', lowMud: 'Low voicings',
   voiceLeading: 'Voice leading', 'pedal.blur': 'Pedal blur', drift: 'Tempo drift', hesitation: 'Hesitations',
+  'improv.ct': 'Chord tones on the strong beats', 'improv.guide': 'Starting on 3rds and 7ths', 'improv.start': 'Phrases that all start on beat 1', 'improv.space': 'Space in the line', 'improv.outside': 'Notes outside the scale', 'improv.vocab': 'Rhythm variety', 'improv.rut': 'Repeating the same shape', 'improv.form': 'Keeping the form',
 };
 export const metricWord = (metric: string) => WORDS[baseMetric(metric)] ?? baseMetric(metric);
 

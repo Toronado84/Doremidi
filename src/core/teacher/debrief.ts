@@ -9,7 +9,7 @@ import { T } from './thresholds.ts';
 export interface Sentence { text: string; findingId: string }
 
 export interface Exercise {
-  type: 'probe' | 'hands-separate' | 'decompose' | 'look-ahead' | 'break' | 'rhythm-first' | 'accent' | 'pedal' | 'block-chords' | 'faster' | 'change-method';
+  type: 'probe' | 'hands-separate' | 'decompose' | 'look-ahead' | 'break' | 'rhythm-first' | 'accent' | 'pedal' | 'block-chords' | 'faster' | 'change-method' | 'improv';
   text: string;
   bars: [number, number] | null;
   speedPct: number;
@@ -50,9 +50,9 @@ export interface DebriefOpts {
   now?: number;
 }
 
-const AIM_LABEL: Record<string, string> = { time: 'time', notes: 'notes', dynamics: 'dynamics', 'guide-tones': 'guide tones' };
+const AIM_LABEL: Record<string, string> = { time: 'time', notes: 'notes', dynamics: 'dynamics', 'guide-tones': 'guide tones', improv: 'improvising' };
 export const AIMS: { id: string; label: string }[] = [
-  { id: 'time', label: 'Time' }, { id: 'notes', label: 'Notes' }, { id: 'dynamics', label: 'Dynamics' }, { id: 'guide-tones', label: 'Guide tones' }, { id: '', label: 'No aim' },
+  { id: 'time', label: 'Time' }, { id: 'notes', label: 'Notes' }, { id: 'dynamics', label: 'Dynamics' }, { id: 'guide-tones', label: 'Guide tones' }, { id: 'improv', label: 'Improvise' }, { id: '', label: 'No aim' },
 ];
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -113,6 +113,14 @@ export function describe(f: Finding, _a: Analysis, totalBars: number): string {
       : `The 7th fell to the next 3rd in only ${f.value} of ${f.n} changes.`;
     case 'pedal.blur': return `The pedal stayed down through ${f.value} of ${f.n} chord changes, so chords ${hedge(f.confidence, 'blurred', 'seem to have blurred', 'might have blurred')} together.`;
     case 'pedal.clean': return `The pedal came up cleanly on ${f.value} of ${f.n} chord changes.`;
+    case 'improv.ct': return f.kind === 'strength' ? `${f.value} of ${f.n} notes on beats 1 and 3 were chord tones.` : `Only ${f.value} of ${f.n} notes on beats 1 and 3 were chord tones.`;
+    case 'improv.guide': return f.kind === 'strength' ? `${f.value} of ${f.n} chord changes started on a 3rd or 7th.` : `Only ${f.value} of ${f.n} chord changes started on a 3rd or 7th.`;
+    case 'improv.form': return f.kind === 'strength' ? `You came back in on a chord tone at the top of all ${f.n} choruses.` : `Only ${f.value} of ${f.n} choruses came back in on a chord tone at the top, so the form may have slipped.`;
+    case 'improv.start': return `All ${f.value} phrases started on beat 1.`;
+    case 'improv.space': return `Only ${f.value}% of the take was silent: the line hardly stopped.`;
+    case 'improv.outside': return `${f.value} notes were outside the chord scale, and ${f.unit.replace(/^.*, /, '')}.`;
+    case 'improv.vocab': return `The rhythm barely changed (${f.value} bits of variety).`;
+    case 'improv.rut': return `The same three-note shape turned up in ${f.value} takes (${f.unit.replace(/^.*shape /, '')}).`;
     default: return `${f.metric}: ${f.value} ${f.unit}.`;
   }
 }
@@ -167,6 +175,12 @@ function exercise(f: Finding | null, win: Finding | null, a: Analysis, o: Debrie
     case 'reading': return { ...base, type: 'look-ahead', text: `Say the chord names one bar ahead while you play ${range.toLowerCase()} at 70%. Two minutes.`, speedPct: 70, hands: 'both', launch: launch(70, bars, a.aim ?? '') };
     case 'attention': return { ...base, type: 'break', text: 'Take a short break now, then put this loop first next time.', speedPct: 100, hands: 'both', minutes: 2, launch: null };
     default: {
+      if (f.metric === 'improv.form') return { ...base, type: 'improv', text: 'Count the bars out loud (1 2 3 4, 2 2 3 4…) for two choruses, then play with the chart faded one step. Two minutes.', speedPct: 70, hands: 'both', launch: null };
+      if (f.metric === 'improv.start') return { ...base, type: 'improv', text: 'Play four choruses where every phrase starts on the "and" of 2, or beat 4. No phrase may start on beat 1. Two minutes.', speedPct: 80, hands: 'both', launch: launch(80, bars, 'improv') };
+      if (f.metric === 'improv.space') return { ...base, type: 'improv', text: 'Play two bars, then rest two bars, over the loop. Rests are part of the line. Two minutes.', speedPct: 80, hands: 'both', launch: launch(80, bars, 'improv') };
+      if (f.metric === 'improv.guide' || f.metric === 'improv.ct') return { ...base, type: 'improv', text: 'Start each chord on its 3rd or 7th, then move by step. Only those two notes to begin with. Two minutes.', speedPct: 70, hands: 'both', launch: launch(70, bars, 'improv') };
+      if (f.metric === 'improv.outside') return { ...base, type: 'improv', text: 'Any note outside the scale must move by step within one beat. Play slowly and say the chord scale first. Two minutes.', speedPct: 70, hands: 'both', launch: launch(70, bars, 'improv') };
+      if (f.metric === 'improv.vocab' || f.metric === 'improv.rut') return { ...base, type: 'improv', text: 'Pick a rhythm you have not used this week, say it out loud, then play it on one note over the loop. Then add notes. Two minutes.', speedPct: 80, hands: 'both', launch: launch(80, bars, 'improv') };
       if (f.metric === 'vel.range' || f.metric.startsWith('vel.')) return { ...base, type: 'accent', text: `${range} at 80%: shape one phrase loud, then soft, on purpose. Two minutes.`, speedPct: 80, hands: 'both', launch: launch(80, bars, 'dynamics') };
       if (f.metric.startsWith('pedal')) return { ...base, type: 'pedal', text: `${range} at 70%: lift the pedal as each chord changes. Two minutes.`, speedPct: 70, hands: 'both', launch: launch(70, bars, a.aim ?? '') };
       if (f.metric === 'chord.spread') return { ...base, type: 'block-chords', text: 'Play each chord as one block, five times, then in the loop at 70%. Two minutes.', speedPct: 70, hands: 'both', launch: launch(70, bars, a.aim ?? '') };
