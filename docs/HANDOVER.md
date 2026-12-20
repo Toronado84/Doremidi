@@ -303,3 +303,12 @@ Also not built: Units 3 and later of the Levine course (only Units 1-2 exist; th
 - Screens: `screens/student.ts` (Now, Learning, Goals, Notebook, Calendar, Every note, Compare), `screens/you.ts` bento, `screens/today.ts` (homework, weekly, last debrief, re-entry). New You sub-routes: learning, calendar, notes, compare.
 - No migration: the `tendencies`, `interventions`, `goals` and `notebook` stores already came with v3. Setting `weekSentAt` added.
 - Tests: `tests/student.test.ts`.
+
+## Stage 7 addendum (20 Dec 2026)
+
+- Pieces: `core/piece.ts` (model, hand tokenizer, validators, `numeralOf`), `core/musicxml.ts` (XML reader, zip reader, mapper, `playOrder`), `core/layers.ts` (the five layers as timed notes). `PIECE` is a block type in `core/blocks.ts`.
+- Storage: `store/pieces.ts` (`pieces`, `scans`; a draft held in memory until Alex confirms). No migration.
+- Screens: `screens/pieces.ts` (list, sheet, scan, send, verify), `screens/piece.ts` (player), `ui/staff.ts` (VexFlow, loaded by `import()`). Routes: `#/library/pieces[/scan|/verify|/<id>]`, `#/play/piece/<id>`.
+- VexFlow is excluded from the service worker's precache (see `vite.config.ts`) and cached at runtime on first use (`sw-template.js`).
+- Not built: hand assignment, free-time follower, trouble bars; the engine has no reference for a piece yet.
+- Tests: `tests/pieces.test.ts`, fixture `tests/fixtures/piece-synthetic.txt` (synthetic).

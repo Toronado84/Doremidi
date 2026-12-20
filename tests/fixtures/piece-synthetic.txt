@@ -1,0 +1,10 @@
+Here is the reading. Bar 6 is hard to see.
+SECOND-EAR-PIECE v1
+{"title":"Synthetic example","kind":"lead","key":"C","time":"4/4","tempo":120,"feel":"swing","source":"photo",
+ "sections":{"A":[1,4]},"roadmap":["A","A"],
+ "bars":[
+  {"n":1,"chords":["Cmaj7"],"rh":"E5/1 G5/.5 A5/.5 B5/2","lh":"","conf":"sure"},
+  {"n":2,"chords":["Dm7","G7"],"rh":"r/1 D5/1 F5/1 G5/1","lh":"","conf":"check"},
+  {"n":3,"chords":["Cmaj7"],"rh":"[C5 E5 G5]/4","lh":"C3/2 G3/2","conf":"sure"},
+  {"n":4,"chords":["Am7","D7"],"rh":"A4/1 ~A4/1 C5/1/3 D5/1/3 E5/1/3 r/1","lh":"","conf":"sure"}],
+ "endings":{},"notes":"A made-up tune for tests."}

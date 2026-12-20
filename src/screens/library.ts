@@ -3,7 +3,8 @@
 import { CHUNKS, numerals } from '../core/chunks.ts';
 import type { Route } from '../core/routes.ts';
 import { h } from '../ui/dom.ts';
-import { emptyState, segmented } from '../ui/kit/controls.ts';
+import { segmented } from '../ui/kit/controls.ts';
+import { mountPieceSheet, mountPieces, mountScan, mountVerify } from './pieces.ts';
 import { mountLessons } from './lesson.ts';
 import { currentSet } from './today.ts';
 import { mountWoodshed } from './woodshed.ts';
@@ -21,6 +22,9 @@ export function mountLibrary(root: HTMLElement, r: Route): () => void {
     root.append(h('div', { class: 'page' }, h('a', { class: 'back', href: '#/library' }, '← Library'), body));
     return mountWoodshed(body);
   }
+  if (r.sub === 'pieces' && r.arg === 'scan') return mountScan(root);
+  if (r.sub === 'pieces' && r.arg === 'verify') return mountVerify(root);
+  if (r.sub === 'pieces' && r.arg) return mountPieceSheet(root, r.arg);
   const sub = (r.sub as Sub | null) ?? 'chunks';
   const body = h('div', { class: 'lib-body' });
   root.append(h('div', { class: 'page' },
@@ -31,7 +35,7 @@ export function mountLibrary(root: HTMLElement, r: Route): () => void {
   let stop: (() => void) | null = null;
   if (sub === 'lessons') stop = mountLessons(body, null);
   else if (sub === 'pieces') {
-    body.append(emptyState('No pieces yet. Scanning a lead sheet and reading MusicXML arrive with Stage 7; pieces will live only on this phone.'));
+    stop = mountPieces(body);
   } else if (sub === 'tunes') {
     void currentSet().then((s) => {
       if (!alive) return;

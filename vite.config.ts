@@ -22,7 +22,8 @@ function serviceWorker(): Plugin {
         for (const f of readdirSync(dir)) {
           const p = join(dir, f);
           if (statSync(p).isDirectory()) walk(p);
-          else if (f !== 'sw.js') files.push(p);
+          // The staff view's chunk is large and rarely needed: it is cached the first time it is opened (sw runtime cache).
+          else if (f !== 'sw.js' && !/vexflow-/.test(f)) files.push(p);
         }
       };
       walk(outDir);

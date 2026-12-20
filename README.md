@@ -4,7 +4,7 @@ A personal practice and composition coach that listens to a piano and synth rig 
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 6** (Student: the app remembers what keeps showing up, what has worked for you, your goal and a notebook). Stage 7 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 7** (Pieces: scan or import a lead sheet, check it bar by bar, practise it in layers). Stage 8 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -32,6 +32,7 @@ App icons are rendered from `public/icon.svg` with `node scripts/make-icons.cjs`
 | Package | Use | Licence |
 |---|---|---|
 | `idb` | small IndexedDB wrapper | ISC |
+| `vexflow` | the staff view (Stage 7); a separate lazy chunk, fetched only when a staff view is opened and cached after that | MIT |
 | `vite` (dev) | build and dev server | MIT |
 | `typescript` (dev) | type checking | Apache-2.0 |
 
@@ -126,6 +127,40 @@ tests/       node --test
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 7 · Pieces (20 Dec 2026)
+
+Built to Master Spec v5, Part C Stage 7. Stage 8 (improvisation metrics, chunk library, voicing deck) has not been started.
+
+- **Scan** (Library → Pieces → Scan a piece): the camera or the gallery through a native file input, then rotate and crop on a canvas (four sliders). The photo is kept in `scans`, which is never exported or imported.
+- **Send:** a sheet with the request card and three routes: share the photo and request, open Second Ears with the request (attach the photo there), or copy. Nothing leaves the phone until you tap one.
+- **PIECE v1** (`core/piece.ts`, `core/blocks.ts`): the block, the hand tokenizer (`E5/1 G5/.5 r/1 [C4 E4 G4]/2 ~Bb4/1/3`) and the validators from A8.3: each hand's lengths add up to the bar (a pickup may be short), pitches 21 to 108, chord symbols parse, bar numbers 1, 2, 3 once each in order, sections, endings and the roadmap point at real bars. A bar that fails any of it is flagged with the reason; an unmarked bar counts as `check`. Chromatic notes are shown, not failed. Documented in `docs/coach-formats.md` and the Project instructions.
+- **Verify** (B6.5): the photo on top (a zoom slider), a bar strip, the reading for the current bar with the validator's reasons, **Audition** (the bar through Web Audio, so a wrong note can be heard), Edit chords and hands, Mark for re-read (with a copy-able request), and **Confirm bar N**. When every flagged bar is confirmed the Primary becomes **Save piece**. Nothing is saved before that.
+- **MusicXML** (`core/musicxml.ts`): `.musicxml`, `.xml` and compressed `.mxl` through a file input; a hand-written XML reader, a hand-written zip reader with `DecompressionStream`, no dependency. Maps parts, measures, harmony, pitches, durations, ties, two staves to right and left hand, repeats and first and second endings to a roadmap. Same validators and the same verify screen.
+- **Library → Pieces:** cards with a progress ring (layers marked learned, out of five), the piece sheet with the layer ladder, Start and Delete.
+- **Piece player** (`#/play/piece/<id>`): Chart view with a bar counter that follows playback, Numbers view (Roman numerals), Staff view (VexFlow, lazy), the five layers (`core/layers.ts`: Bones, Shells, Voicings, Melody, Together, built on the phone from the chords and notes), speed 50 to 100%, a section loop with two sliders, Play (Web Audio, never MIDI out) and **Record a take**, which keeps the take against the piece.
+- **Tests:** 178 pass (20 new in `tests/pieces.test.ts`): the A12.7 validator set (good, wrong bar sum, out-of-range pitch, bad chord, missing bar), sections and roadmap errors, unmarked bars default to `check`, size limits, the tokenizer, MusicXML (chords, notes, ties, staves, repeats and endings, unknown chord kind, timewise file, second voices, a zip built by hand), layers, and a privacy test that no fixture is a photographed piece. All fixtures are synthetic.
+- **Measured:** first-load JS 119 KB gzipped (under the 250 KB budget); VexFlow is its own 781 KB gzipped chunk, kept out of the service worker's install list and cached the first time a staff view opens. The piece player with the band at 4× CPU throttle runs at 60 fps in both orientations (worst frame 17 ms). Screens audit clean. Screenshots (both orientations) and the 10 s Resolve and thread recording are in `docs/stage7-*`.
+
+**Not built from Stage 7's list, and deviations, stated plainly**
+
+- **Hand assignment, the free-time follower and trouble bars are not built.** A take of a piece is saved and shown, but the engine has no reference for a piece (it only has chord-grid references from chunk loops), so its debrief is the general one ("Too early to say much" on a short take). Judging a piece against its notes, by hand, is the next piece of work and needs a reference model for scores; I did not want to fake it. The practice modes are the layers, speed and section loop; hands separate is the Bones/Melody layers rather than a judged mode.
+- **Pinch-zoom on the verify photo** is a zoom slider plus the browser's own pinch (the photo scrolls). A custom pinch would fight the page.
+- **Crop and straighten:** rotate by 90 degrees and four crop sliders, no free straighten.
+- **The XML reader is hand-written rather than `DOMParser`,** so it runs under the tests; it does not read every MusicXML dialect. A second voice in a staff is dropped and the bar is flagged for you. Grace notes are skipped. A minor key is shown as its relative major.
+- **One block per piece, at most 64 bars.** A block marked `part: "1/3"` is refused with a clear line rather than joined.
+- **Chart view and numbers view** show chords bar by bar; there is no beat-level layout inside a bar. The staff view draws the right hand only, two bars to a line, up to eight bars at a time, and approximates unusual durations to the nearest written value.
+- **The piece's progress ring** counts layers you mark as learned. The teacher does not mark one for you.
+
+**`[T]` for this stage**
+
+| # | Question | Fallback |
+|---|---|---|
+| 39 | A real photographed lead sheet end to end: scan, send, reply, verify, save, play (the stage's done-criterion) | MusicXML import is the reliable route; every bar is checked before anything is saved |
+| 40 | Does the phone's camera input (`capture`) and share sheet hand the photo to the Claude app? | Open Second Ears and attach the photo by hand; Copy the request |
+| 41 | Does the Claude app read a clean printed lead sheet well enough to be worth it? | The validators and the audition exist for this; a reading that fails is flagged bar by bar |
+| 42 | Does `DecompressionStream('deflate-raw')` exist in the Pixel's Chrome, so `.mxl` opens? | The message says so; export an uncompressed `.musicxml` |
+| 43 | Does the staff view draw legibly at 412 px for your pieces? | Chart and Numbers views |
 
 ### Stage 6 · Student (20 Dec 2026)
 

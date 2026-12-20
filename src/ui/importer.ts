@@ -8,6 +8,8 @@ import { chapterByN } from '../core/course.ts';
 import { proposeSet, weekOf, type WeekSet } from '../core/set.ts';
 import { loadMastery } from '../store/woodshed.ts';
 import { addCoach, getSet, saveLesson, saveSet } from '../store/library.ts';
+import { barsToCheck } from '../core/piece.ts';
+import { getPendingScan, setDraft } from '../store/pieces.ts';
 import { addClaudeNote } from '../store/student.ts';
 import { h, toast } from './dom.ts';
 import { overlays } from '../shell/overlays.ts';
@@ -119,6 +121,13 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
             await saveSet(next);
             toast(`Set for the week of ${week} saved.`);
           }));
+      }
+      case 'PIECE': {
+        const pc = p.data;
+        const todo = barsToCheck(pc);
+        return h('section', { class: 'card' }, h('span', { class: 'lbl' }, `Piece · ${pc.kind} · ${pc.key} · ${pc.time}`), h('h2', {}, pc.title),
+          h('p', { class: 'dim' }, `${pc.bars.length} bars, ${todo.length} to check. Nothing is saved until you have checked it and tap Save piece.`),
+          apply('Check the reading', async () => { setDraft({ piece: pc, scanId: getPendingScan() ?? undefined }); return '#/library/pieces/verify'; }));
       }
       case 'NOTE': {
         const n = p.data;

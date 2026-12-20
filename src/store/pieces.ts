@@ -1,0 +1,27 @@
+// Pieces and scans live on the phone only. `scans` never leaves it (it is LOCAL_ONLY); `pieces` are in the export.
+import { db } from './db.ts';
+import type { Piece } from '../core/piece.ts';
+
+export const listPieces = async (): Promise<Piece[]> => ((await (await db()).getAll('pieces')) as Piece[]).sort((a, b) => (b.lastPlayed ?? b.createdAt) - (a.lastPlayed ?? a.createdAt));
+export const getPiece = async (id: string): Promise<Piece | null> => ((await (await db()).get('pieces', id)) as Piece | undefined) ?? null;
+export const savePiece = async (p: Piece): Promise<void> => { await (await db()).put('pieces', p); };
+export async function deletePiece(id: string): Promise<void> {
+  const d = await db();
+  const p = (await d.get('pieces', id)) as Piece | undefined;
+  await d.delete('pieces', id);
+  if (p?.scanId) await d.delete('scans', p.scanId);
+}
+
+export interface Scan { id: string; createdAt: number; image: string; width: number; height: number }
+export const saveScan = async (s: Scan): Promise<void> => { await (await db()).put('scans', s); };
+export const getScan = async (id: string): Promise<Scan | null> => ((await (await db()).get('scans', id)) as Scan | undefined) ?? null;
+export const latestScan = async (): Promise<Scan | null> => ((await (await db()).getAll('scans')) as Scan[]).sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+
+/** The piece being checked: held in memory until Alex confirms. Nothing is saved before that. */
+let draft: { piece: Piece; scanId?: string } | null = null;
+export const setDraft = (d: typeof draft) => { draft = d; };
+export const getDraft = () => draft;
+/** The photo just taken, waiting for its reading to come back. */
+let pendingScan: string | null = null;
+export const setPendingScan = (id: string | null) => { pendingScan = id; };
+export const getPendingScan = () => pendingScan;

@@ -46,5 +46,9 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  event.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req)));
+  event.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req).then((res) => {
+    // A lazy chunk (the staff view) is kept after its first use, so it works offline from then on.
+    if (res.ok && /\/assets\//.test(req.url)) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  })));
 });

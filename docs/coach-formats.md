@@ -38,6 +38,21 @@ SECOND-EAR-WEEK v1
 {"week":{…},"set":"…","goal":{…},"tendencies":[…],"resolved":[…],"tried":[…],"learning":{…},"takesList":[…],"questions":["…"]}
 Answer it with a lesson in plain prose and finish with one NOTE block.
 
+## PIECE (after a photo of a lead sheet or a score)
+SECOND-EAR-PIECE v1
+{"title":"…","kind":"chart|lead|score","key":"C","time":"4/4","tempo":120,"feel":"swing",
+ "source":"photo","sections":{"A":[1,8],"B":[9,16]},"roadmap":["A","A","B"],
+ "bars":[{"n":1,"chords":["Cmaj7"],"rh":"E5/1 G5/.5 A5/.5 B5/2","lh":"","conf":"sure"},
+         {"n":2,"chords":["Dm7","G7"],"rh":"r/1 D5/1 F5/1 G5/1","lh":"","conf":"check"}],
+ "endings":{"1":[8],"2":[9]},"notes":"optional, 140 characters"}
+Bars are numbered 1, 2, 3… once each, in order, at most 64 in a block.
+Notes: scientific pitch with sharps or flats (Bb4, F#3), then / and the length in beats
+(1, .5, 1/3, 2). r is a rest. A chord in one hand: [C4 E4 G4]/2. A tie: ~ before the next note.
+Each hand's lengths must add up to the bar. Chord symbols as in the other blocks (Cmaj7, Dm7, G7b9).
+Mark every bar you are not sure of conf "check". Never mark a guess "sure". Tell Alex what you could not read.
+Chord charts have no rh or lh. Chords and the layout of the bars are what he needs, never the melody of a
+tune he does not have in front of him.
+
 ## LESSON
 SECOND-EAR-LESSON v1
 {"id":"lowercase-slug","title":"…","unit":1,"chapter":"Levine Ch 2 · <title>",

@@ -23,6 +23,7 @@ import { recorder } from './io/recorder.ts';
 import { mountLibrary } from './screens/library.ts';
 import { mountYou } from './screens/you.ts';
 import { mountTry } from './screens/try.ts';
+import { mountPiece } from './screens/piece.ts';
 import { mountTake } from './screens/take.ts';
 import { mountData } from './screens/data.ts';
 import { openSheet } from './ui/kit/sheet.ts';
@@ -35,7 +36,9 @@ interface Page { title: string; ask: string; mount: Mount }
 function pageFor(r: Route): Page {
   switch (r.dest) {
     case 'today': return { title: 'Today', ask: 'Today', mount: (root) => mountToday(root) };
-    case 'play': return r.sub === 'loop'
+    case 'play': return r.sub === 'piece'
+      ? { title: 'Piece', ask: 'Piece', mount: (root, rt) => mountPiece(root, rt.arg) }
+      : r.sub === 'loop'
       ? { title: 'Try', ask: 'Try', mount: (root, rt) => mountTry(root, rt.arg) }
       : { title: 'Play', ask: 'Live · free play', mount: (root) => mountLive(root) };
     case 'library': return { title: 'Library', ask: r.sub === 'course' ? 'Woodshed' : r.sub === 'lessons' ? 'Lesson' : 'Library', mount: mountLibrary };

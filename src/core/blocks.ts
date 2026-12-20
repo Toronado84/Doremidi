@@ -6,9 +6,10 @@ import { drillById, skillById } from './course.ts';
 import { isChunkId } from './set.ts';
 import { ALLOWED_DEGREES, fitVoicing, hasDegree, isAllowedDegree, parseSymbol } from './symbols.ts';
 import { KEYS, type Key } from './theory.ts';
+import { PieceError, pieceFromObject, type Piece } from './piece.ts';
 
-export type BlockType = 'REPLY' | 'PLAN' | 'LESSON' | 'SET' | 'SONG' | 'NOTE';
-export const BLOCK_TYPES: BlockType[] = ['REPLY', 'PLAN', 'LESSON', 'SET', 'SONG', 'NOTE'];
+export type BlockType = 'REPLY' | 'PLAN' | 'LESSON' | 'SET' | 'SONG' | 'NOTE' | 'PIECE';
+export const BLOCK_TYPES: BlockType[] = ['REPLY', 'PLAN', 'LESSON', 'SET', 'SONG', 'NOTE', 'PIECE'];
 /** Longest block accepted, in characters. [T] measure Claude's longest lesson. */
 export const MAX_BLOCK = 20000;
 
@@ -44,6 +45,7 @@ export type Parsed =
   | { type: 'LESSON'; ok: true; data: Lesson; raw: string }
   | { type: 'SET'; ok: true; data: SetBlock; raw: string }
   | { type: 'NOTE'; ok: true; data: NoteBlock; raw: string }
+  | { type: 'PIECE'; ok: true; data: Piece; raw: string }
   | { type: BlockType; ok: false; error: string; raw: string };
 
 class Bad extends Error {}
@@ -103,9 +105,11 @@ function check(type: BlockType, json: string | null, raw: string): Parsed {
       case 'LESSON': return { type, ok: true, data: checkLesson(o), raw };
       case 'SET': return { type, ok: true, data: checkSet(o), raw };
       case 'NOTE': return { type, ok: true, data: checkNote(o), raw };
+      case 'PIECE': return { type, ok: true, data: checkPiece(o), raw };
       case 'SONG': return fail('Song charts arrive in Stage 4. Keep this message: it can be imported then.');
     }
   } catch (e) {
+    if (e instanceof PieceError) return { type, ok: false, error: e.message, raw };
     if (e instanceof Bad) return { type, ok: false, error: e.message, raw };
     throw e;
   }
@@ -190,6 +194,10 @@ function checkPlan(o: Record<string, unknown>): Plan {
   const t = o.targets as Record<string, unknown> | undefined;
   const targets = t && typeof t.time_to_voice_ms === 'number' ? { time_to_voice_ms: Math.max(500, Math.min(5000, Math.round(t.time_to_voice_ms))) } : undefined;
   return { week_of: date(o, 'week_of'), focus: str(o, 'focus', 80), unit: int(o, 'unit', 1, 10), warmup, drills, targets, note: str(o, 'note', 140) };
+}
+
+function checkPiece(o: Record<string, unknown>): Piece {
+  return pieceFromObject(o, `piece-${Date.now().toString(36)}`);
 }
 
 function checkNote(o: Record<string, unknown>): NoteBlock {
