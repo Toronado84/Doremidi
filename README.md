@@ -4,7 +4,7 @@ A personal practice and composition coach that listens to a piano and synth rig 
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 3** (Today and the weekly Set, sessions built from it, lessons from Second Ears, Design System v2). The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 4** (the new shell, the silent recorder, Diagnostics tests). Stage 5 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -109,11 +109,44 @@ tests/       node --test
 | 20 | Clipboard read permission in Chrome on Android, for the "block on the clipboard" banner | `screens/today.ts` | The Import button with a paste box |
 | 21 | 60 fps on the Pixel 6 during playback. Headless Chromium measured 60 fps (longest frame 17 ms) with a 4× CPU throttle; the phone itself is unmeasured | Diagnostics → Frame rate, or `?fps` on any screen | Grain off, fewer glows |
 | 22 | Haptic ticks (`navigator.vibrate`) on the Pixel 10 | Settings → Haptics (off by default) | None needed |
+| 23 | Browser back gesture closes the drawer, a sheet and the Teacher panel first, on both Pixels | Stage 4 `core/overlays.ts` | The scrim tap and the handle |
+| 24 | In-from-edge swipes do not fight Chrome's own edge back gesture (Pixel 6, Pixel 10) | Stage 4 shell | Edge handles (28 px) and the menu button |
+| 25 | Safe areas and the bottom bar against the gesture bar on the Pixels | Stage 4 shell | `env(safe-area-inset-*)` padding |
+| 26 | NV10S timestamp accuracy: does `event.timeStamp` over USB and over Bluetooth match what is played? | Diagnostics → Timing test (stores a jitter floor) | Quantise nothing; keep raw deltas |
+| 27 | `navigator.storage.persist()` granted on the Pixels | You → Data | The export button; a reminder after a week |
+| 28 | A real take captured on the NV10S, closed by force, and replayed through Web Audio | You → Takes | Raw view and export |
+| 29 | 60 fps at 4× throttle on the Pixel 6: headless Chromium measured 51 fps (portrait) and 57 fps (landscape) while chords played, software-rendered; the phone itself is unmeasured | `?fps` | Grain off, fewer glows |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 4 · Shell, recorder, Diagnostics tests (20 Dec 2026)
+
+Built to Master Spec v5, Part C Stage 4 only. No analysis and no debrief yet.
+
+- **Navigation.** Four destinations (Today, Play, Library, You), in the same order in both orientations: a bottom bar in compact portrait, a rail in landscape and on wider screens. A drawer (Settings, Diagnostics, Import, Export and import data, Calibrate again, Copy block formats, About) and an empty Teacher panel open by the menu button, an edge handle, or an in-from-edge swipe. Back closes them first. Route aliases keep every old link working.
+- **Focus mode.** Chrome hides after 3 s idle on Play, a session and while recording; a tap brings it back. It never hides during a count-in, or while a sheet, the drawer or the panel is open.
+- **Design tokens v3 and the component kit** (`src/ui/kit/`): buttons, chips, segmented controls, toggles, sliders (drag, step, long-press entry, double-tap reset, tap tempo, loop range), sheets, cards, skeletons, empty states. The kit page is at `?kit`.
+- **Today** has a teacher line, energy and minutes chips and one Primary button; the Set collapses in portrait. **Play** has the dock (Record, tempo, Click, More). **You** and **Library** are skeletons with honest empty states. Onboarding gains a step on how much feedback you want.
+- **The silent recorder.** Every incoming MIDI event is kept, lossless, as a packed `Uint32Array` (0.1 ms deltas). Active sensing is counted, SysEx is dropped and counted, Clock is kept once per beat. Flushed every 5 s and on hide; a forced close leaves a "Recovered" take. The screen stays awake while recording. Takes list, take page, raw view, and hear-it-back through Web Audio (never MIDI out). Retention: 90 days or 200 takes, whichever is longer, with a 40 MB cap on raw events; summaries and the note ledger are kept.
+- **Storage.** Migration v3 (`takeEvents`, `findings`, `tendencies`, `interventions`, `goals`, `notebook`, `pieces`, `scans`, `noteLedger`). Export includes pieces and raw takes; `scans` and `audioRefs` are never exported or replaced by an import (checked in a real browser).
+- **Diagnostics.** Capability test (20 s: what the piano sends) and Timing test (60 s against a click). Results are stored.
+
+Measured here (headless Chromium): 104 tests green; first-load JS about 81 KB gzipped (budget 250 KB); no red and no drop shadows on any screen (the inset 1 px highlight is the only box-shadow); no infinite animation under reduced motion; no page errors; crash recovery and the export exclusions verified in a browser. Controls under 56 px: none except where the hit area is extended past the drawn control.
+
+**Deviations from the spec, for Alex to confirm:**
+- Raw events live in a separate `takeEvents` store so the `takes` rows stay light; export base64-packs them.
+- `SOFT_VELOCITY` is 20 and a release velocity counts as real only if it is not 0 or 64 `[T]`.
+- The session runner stays inside Today (chrome hidden), not at `#/play/drill/:id`.
+- Pieces, the scan button, tendencies, goals and the notebook are honest empty states until Stages 5 to 7.
+- Focus mode: "never during a count-in or while a take is recording a phrase" was ambiguous; during a take the chrome does hide and the dock stays.
+- The Swing and Speed sliders are in the kit but not wired into Play (no swing in the band, no pieces yet).
+- Amendment 1 is referred to by the spec but is not in the repository.
+- The Timing and Capability test screens are built and unit-tested but have not been run end to end in a browser; they need real playing.
+
+Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording (10 s, Resolve and the thread): `docs/stage4-resolve-thread.mp4`.
 
 ### Stage 3.2 (17 Dec 2026)
 - Lessons:

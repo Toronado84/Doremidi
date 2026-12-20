@@ -188,7 +188,7 @@ html[data-layout='compact-landscape'] .play .topbar { display: none; }
 html[data-layout='compact-landscape'] .play { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: 'chord timing' 'chord side' 'keys side' 'dock dock'; }
 html[data-layout='compact-landscape'] .dock { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 80px; padding: var(--s-1) var(--s-3); }
 html[data-layout='compact-landscape'] .btn.record { width: 64px; min-width: 64px; height: 64px; min-height: 64px; }
-.back { color: var(--soft); text-decoration: none; font-family: var(--font-mono); font-size: var(--t12); letter-spacing: var(--mono-track); text-transform: uppercase; min-height: 48px; display: inline-flex; align-items: center; width: max-content; }
+.back { color: var(--soft); text-decoration: none; font-family: var(--font-mono); font-size: var(--t12); letter-spacing: var(--mono-track); text-transform: uppercase; min-height: 56px; min-width: 56px; display: inline-flex; align-items: center; width: max-content; }
 .testprog { display: grid; gap: var(--s-1); margin: var(--s-3) 0; }
 .plainlist { margin: var(--s-2) 0 0; padding-left: 1.1em; color: var(--soft); font-size: var(--t14); display: grid; gap: var(--s-1); }
 
