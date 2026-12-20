@@ -61,10 +61,10 @@ export const RUNGS: Rung[] = [
   { n: 8, id: 'improv', name: 'Improvise', what: 'Keep the form for four choruses while you improvise.' },
 ];
 
-/** Rungs for a chart: a chord chart has no written melody, so the melody rung is Alex\'s own tune. It stays a rung. */
-export function ladderOf(p: Pick<Piece, 'layersDone'>): { rungs: (Rung & { done: boolean })[]; current: Rung | null; cleared: boolean } {
+/** A chord chart has no written melody, so its melody rung is not applicable and counts as done. */
+export function ladderOf(p: Pick<Piece, 'layersDone'> & { kind?: Piece['kind'] }): { rungs: (Rung & { done: boolean; na: boolean })[]; current: Rung | null; cleared: boolean } {
   const done = new Set(p.layersDone ?? []);
-  const rungs = RUNGS.map((r) => ({ ...r, done: done.has(r.id) }));
+  const rungs = RUNGS.map((r) => { const na = r.id === 'melody' && p.kind === 'chart'; return { ...r, na, done: na || done.has(r.id) }; });
   const current = rungs.find((r) => !r.done) ?? null;
   return { rungs, current, cleared: !current };
 }

@@ -312,3 +312,12 @@ Also not built: Units 3 and later of the Levine course (only Units 1-2 exist; th
 - VexFlow is excluded from the service worker's precache (see `vite.config.ts`) and cached at runtime on first use (`sw-template.js`).
 - Not built: hand assignment, free-time follower, trouble bars; the engine has no reference for a piece yet.
 - Tests: `tests/pieces.test.ts`, fixture `tests/fixtures/piece-synthetic.txt` (synthetic).
+
+## Stage 8 addendum (20 Dec 2026)
+
+- Improvisation: `core/teacher/metrics/improv.ts` (A4.7), wired into `analyseTake` only when `take.aim === 'improv'`; findings `improv.*`; `Analysis.metrics.improv`; a compact `improv` object in the TAKE block. A `pedal` object is in every TAKE block where a pedal moved.
+- Pieces now have a grid when recorded with Keep the form: `Take.gridChords` (one chorus of `ChordSpec[][]`), `refId = piece:<id>`; `gridRefFor` builds a `GridRef` with `chunkId: 'piece'`. `playedBars` clips `loopBars` to what was played (also for chunks).
+- `core/form.ts`: `formGrid`, `specOf`, the fading chart (`shownChords`, `FADES`), the ladder (`RUNGS`, `ladderOf`, `toggleRung`) and `withBoss`. The ladder is stored in `Piece.layersDone` (ids `hear`, `bones`, `shells`, `voicings`, `melody`, `together`, `fade`, `improv`); `Piece.boss` is the boss flag. `core/tags.ts` auto-tags. `core/hear.ts` and `core/deck.ts` are the two decks.
+- Screens: `screens/hear.ts`, `screens/deck.ts`, Library → Decks, `#/play/hear`, `#/play/deck`. The deck uses the existing `bridgeCards` store; Hear keeps its level in `settings` key `hear`. No migration (DB_VERSION is still 3).
+- `ui/pinchview.ts` is the shared pinch, drag and double-tap gesture (scan frame and verify photo).
+- Tests: `tests/improv.test.ts`, `tests/stage8.test.ts`.

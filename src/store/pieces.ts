@@ -1,4 +1,5 @@
 // Pieces and scans live on the phone only. `scans` never leaves it (it is LOCAL_ONLY); `pieces` are in the export.
+import { withBoss } from '../core/form.ts';
 import { db } from './db.ts';
 import type { Piece } from '../core/piece.ts';
 
@@ -25,3 +26,9 @@ export const getDraft = () => draft;
 let pendingScan: string | null = null;
 export const setPendingScan = (id: string | null) => { pendingScan = id; };
 export const getPendingScan = () => pendingScan;
+
+/** One boss tune at a time. Pass null to clear it. */
+export async function setBoss(id: string | null): Promise<void> {
+  const all = await listPieces();
+  for (const p of withBoss(all, id)) if (!!p.boss !== !!all.find((x) => x.id === p.id)!.boss) await savePiece(p);
+}

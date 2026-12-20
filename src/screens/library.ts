@@ -9,9 +9,9 @@ import { mountLessons } from './lesson.ts';
 import { currentSet } from './today.ts';
 import { mountWoodshed } from './woodshed.ts';
 
-type Sub = 'pieces' | 'tunes' | 'lessons' | 'chunks';
+type Sub = 'pieces' | 'tunes' | 'lessons' | 'chunks' | 'decks';
 const SEGS: { value: Sub; label: string }[] = [
-  { value: 'pieces', label: 'Pieces' }, { value: 'tunes', label: 'Tunes' }, { value: 'lessons', label: 'Lessons' }, { value: 'chunks', label: 'Chunks' },
+  { value: 'pieces', label: 'Pieces' }, { value: 'tunes', label: 'Tunes' }, { value: 'lessons', label: 'Lessons' }, { value: 'chunks', label: 'Chunks' }, { value: 'decks', label: 'Decks' },
 ];
 
 export function mountLibrary(root: HTMLElement, r: Route): () => void {
@@ -43,6 +43,10 @@ export function mountLibrary(root: HTMLElement, r: Route): () => void {
         h('li', {}, h('a', { class: 'row-card', href: '#/today' }, h('span', { class: 'grow' }, h('b', {}, s.tune?.title ?? 'No tune this week'), h('span', { class: 'tag' }, 'This week’s tune')))),
       ), h('p', { class: 'hint' }, 'More tunes join the shelf as you add them. Titles only: the app never stores a chart it did not read from your own score.'));
     });
+  } else if (sub === 'decks') {
+    body.append(h('ul', { class: 'list' },
+      h('li', {}, h('a', { class: 'row-card', href: '#/play/deck' }, h('span', { class: 'grow' }, h('b', {}, 'Voicing deck'), h('span', { class: 'tag' }, 'Guide tones, shells and rootless voicings, with where each one lives')))),
+      h('li', {}, h('a', { class: 'row-card', href: '#/play/hear' }, h('span', { class: 'grow' }, h('b', {}, 'Hear the function'), h('span', { class: 'tag' }, 'Name what a chord is doing in a key, by ear'))))));
   } else {
     body.append(
       h('a', { class: 'row-card', href: '#/library/course' }, h('span', { class: 'grow' }, h('b', {}, 'Course map'), h('span', { class: 'tag' }, 'Units, skills and drills'))),

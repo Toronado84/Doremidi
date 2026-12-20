@@ -4,7 +4,7 @@ A personal practice and composition coach that listens to a piano and synth rig 
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 7** (Pieces: scan or import a lead sheet, check it bar by bar, practise it in layers). Stage 8 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 8** (Improvisation and voicing: keep the form, the ladder, the fading chart, ear and voicing decks). Stage 9 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -128,6 +128,44 @@ The **Copy report** button on Diagnostics copies a plain-text summary (ports, cl
 
 ## Changelog
 
+### Stage 8 · Improvisation and voicing (20 Dec 2026)
+
+Built to Master Spec v5, Part C Stage 8 only. Stage 9 (Phrase Lab, language) has not been started. Two follow-ups from Stage 7 came first; they are listed after the stage.
+
+- **Improvisation metrics** (`core/teacher/metrics/improv.ts`, A4.7), for takes whose aim is **Improvise** (a new aim chip) over a chord grid: chord tones on beats 1 and 3, a 3rd or 7th at each change, approach notes and their targets, extensions by chord quality, notes outside the chord-scale and whether each resolved by step, rhythm vocabulary and its entropy, where phrases start, space, repeated interval shapes, a rut across takes (the same shape in 4 or more), contour. The engine reports findings only when there is enough to say (for example "Only 12 of 47 chord changes started on a 3rd or 7th", "All 9 phrases started on beat 1"). Each has an exercise. Without the Improvise aim nothing changes.
+- **Keep the form** (piece player): the band plays your chart's chorus (`formGrid`, in roadmap order) for four choruses after a count-in, and records a take with that grid. The debrief now knows the chords of a piece, so timing, guide tones and the improvisation metrics all work on a piece. It adds one metric, whether you came back in on a chord tone at the top of each chorus. 4/4 only. A take stopped early is judged only on the bars actually played (this also fixes chunk loops stopped early).
+- **The fading chart:** Full, Half (odd bars), Signposts (first bar of each four and section starts) and Gone, on the chart and numbers views. Tap a hidden bar to peek for two seconds.
+- **The tune ladder, rungs 1 to 8** on the piece sheet: Hear it, Bones, Shells, Voicings, Melody, Together, Fade the chart, Improvise. You tick a rung; the teacher never does. A chart has no melody, so rung 5 counts as not applicable. The ring on the card is rungs out of eight.
+- **Boss tune:** one piece at a time, set from its sheet; all eight rungs clear it. No fanfare.
+- **Chunk library:** 12 new, 20 in all (blues bars 1-4 and 5-8, a dominant chain, minor with ♭VI, falling fifths, major-thirds cycle, ii-V to the relative minor, I-iii-vi-ii-V, minor i-iv vamp, Lydian lift, minor ii-♭II7-i, dominant vamp). Chord grammar is still limited to the four qualities the band can play.
+- **Auto-tagging** (`core/tags.ts`): each piece's chord symbols are matched against the 20 chunks from all twelve tonics (so a tune that modulates is found too); a longer chunk hides the shorter ones inside it. Shown as tags on the card and as a "Found in this tune" list on the sheet, with a link that loops the chunk in the key it appears in. Done on the phone; nothing is uploaded.
+- **Hear the function** (Library → Decks → Hear the function): a ii-V-I sets a key, then one chord plays alone and you name its job (I, ii, V, ♭VII7 and so on) from three, then six, then nine functions. The level rises after seven of eight right and never falls. No score, no streak, no timer.
+- **Voicing deck, with Bridge folded in** (Library → Decks → Voicing deck): 20 cards (guide tones, shell 1-3-7, shell 1-7-3, rootless A, rootless B on four qualities) in the `bridgeCards` store. The card names a chord in a random key; you play it and the app checks the notes (the right pitch classes, nothing extra, the right note at the bottom). A right answer comes back after 1, 3, 7, 14 then 30 days; a wrong one, today. Each card carries its bridge: a line saying where that voicing lives, with a link that loops a matching chunk.
+- **Pedals in the brief to Claude** (asked for): the TAKE block now carries a `pedal` object (sustain mode switch or continuous, presses, share, clean and blur counts, sustain range, sostenuto and soft presses) and the Project instructions and `coach-formats.md` explain CC64, CC66 and CC67 and what may and may not be said about them.
+- **Scans: pinch and drag** (asked for): the crop sliders are gone. The scan screen has a frame you pinch to zoom and drag, with double-tap to zoom in, a Page / Wide / Whole shape picker, Rotate and Reset. The verify photo uses the same pinch and drag.
+- **Staff legibility** (asked for): the staff draws at 1.6×, with the key signature, bar numbers and chord names above the bars, beams, and a "Hear it" and "Preview the whole piece" button on the import card and the verify screen.
+- **Tests:** 198 pass (20 new: `tests/improv.test.ts`, `tests/stage8.test.ts`, one pedal test in `tests/teacher.test.ts`). All fixtures and takes are synthetic.
+- **Measured:** keep the form (band, recorder, fading chart) and the piece player at 4× CPU throttle run at 60 fps in both orientations (worst frame 17 ms). A full 67 s Keep the form take over the synthetic tune, with notes sent by a script, ended in a debrief with the improvisation findings. Screens audit clean. Screenshots in both orientations and the 10 s Resolve and thread recording are in `docs/stage8-*`.
+
+**Not built from Stage 8's list, and deviations, stated plainly**
+
+- **The spec has no detail for several Stage 8 items** (hear the function, the ladder, the fading chart, keep the form, the boss tune, the voicing deck), so I wrote each from its name and the teaching method in A10. Tell me where you meant something else.
+- **The ladder is ticked by you.** Rungs 7 and 8 are not proved by a take; the improvisation takes show the numbers, you decide when the rung is done.
+- **The boss tune** is a flag on one piece, not a Unit boss from the course (Units 3 and on are Stage 10).
+- **Keep the form** works in 4/4, plays the first two chords of a bar, and the band's comping is the same four-quality band as ever; a chord outside those (sus, dim, altered) is played as its nearest of the four.
+- **Rut** looks at takes over the same chord grid only. **Approach, extensions and outside** judge notes against the four-quality chord scales (Ionian, Dorian, Mixolydian, Locrian); an altered or modal tune will show "outside" notes that are right for it.
+- **Auto-tags** only find the 20 chunks and only where the chord symbols match exactly in quality; a tune written with extended chords is matched through its quality (Dm9 counts as a minor 7).
+
+**`[T]` for this stage**
+
+| # | Question | Fallback |
+|---|---|---|
+| 44 | Does Keep the form feel right at your tempo, and do the four choruses end where you expect? | Stop it yourself with "Stop and see the take"; change the speed first |
+| 45 | Does the improvisation debrief name what you actually did? The thresholds (strong-beat chord tones under 50%, starts on a 3rd or 7th under 40%, fewer than 12% rests) are guesses | `core/teacher/thresholds.ts` and `analyse.ts`; tell me what felt wrong |
+| 46 | Does the NV10S send the soft (CC67) and sostenuto (CC66) pedals, and is the sustain pedal on/off or continuous? | The capability test and the TAKE `pedal.mode` say what it really sends |
+| 47 | Is pinch and drag on the scan frame smooth on the Pixel? | Rotate and Reset; the verify photo uses the same gesture |
+| 48 | Do the ear and voicing decks sit at the right difficulty (levels of 3, 6, 9 functions; 20 cards)? | The level only goes up; skip a voicing card with Not now |
+
 ### Stage 7 · Pieces (20 Dec 2026)
 
 Built to Master Spec v5, Part C Stage 7. Stage 8 (improvisation metrics, chunk library, voicing deck) has not been started.
@@ -144,7 +182,7 @@ Built to Master Spec v5, Part C Stage 7. Stage 8 (improvisation metrics, chunk l
 
 **Not built from Stage 7's list, and deviations, stated plainly**
 
-- **Hand assignment, the free-time follower and trouble bars are not built.** A take of a piece is saved and shown, but the engine has no reference for a piece (it only has chord-grid references from chunk loops), so its debrief is the general one ("Too early to say much" on a short take). Judging a piece against its notes, by hand, is the next piece of work and needs a reference model for scores; I did not want to fake it. The practice modes are the layers, speed and section loop; hands separate is the Bones/Melody layers rather than a judged mode.
+- **Hand assignment, the free-time follower and trouble bars are not built (Stage 8 added a grid for takes recorded with Keep the form).** A take of a piece is saved and shown, but the engine has no reference for a piece (it only has chord-grid references from chunk loops), so its debrief is the general one ("Too early to say much" on a short take). Judging a piece against its notes, by hand, is the next piece of work and needs a reference model for scores; I did not want to fake it. The practice modes are the layers, speed and section loop; hands separate is the Bones/Melody layers rather than a judged mode.
 - **Pinch-zoom on the verify photo** is a zoom slider plus the browser's own pinch (the photo scrolls). A custom pinch would fight the page.
 - **Crop and straighten:** rotate by 90 degrees and four crop sliders, no free straighten.
 - **The XML reader is hand-written rather than `DOMParser`,** so it runs under the tests; it does not read every MusicXML dialect. A second voice in a staff is dropped and the bar is flagged for you. Grace notes are skipped. A minor key is shown as its relative major.

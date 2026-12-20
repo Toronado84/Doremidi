@@ -23,15 +23,23 @@ export interface GridRef {
 export const bpmOf = (r: GridRef) => 60000 / r.beatMs;
 
 /** `refId` is `chunk:<id>`; the key is `take.key`; the grid comes from `take.grid`. Null for free play. */
-export function gridRefFor(take: Pick<Take, 'refId' | 'key' | 'grid' | 'tempo'> & { gridChords?: Take['gridChords'] }): GridRef | null {
+/** A take stopped early only answers for the bars that were really played. */
+const playedBars = (take: { grid?: Take['grid']; durationMs?: number }): number => {
+  const g = take.grid!;
+  if (!take.durationMs) return g.loopBars;
+  const bars = Math.floor((take.durationMs - g.startMs) / g.beatMs / 4) - g.countInBars;
+  return Math.max(1, Math.min(g.loopBars, bars));
+};
+
+export function gridRefFor(take: Pick<Take, 'refId' | 'key' | 'grid' | 'tempo'> & { gridChords?: Take['gridChords']; durationMs?: number }): GridRef | null {
   if (take.refId?.startsWith('piece:') && take.grid && take.gridChords?.length) {
-    return { kind: 'grid', beatMs: take.grid.beatMs, startMs: take.grid.startMs, countInBars: take.grid.countInBars, loopBars: take.grid.loopBars, chunkId: 'piece', key: isKey(take.key) ? take.key : 'C', bars: take.gridChords };
+    return { kind: 'grid', beatMs: take.grid.beatMs, startMs: take.grid.startMs, countInBars: take.grid.countInBars, loopBars: playedBars(take), chunkId: 'piece', key: isKey(take.key) ? take.key : 'C', bars: take.gridChords };
   }
   if (!take.grid || !take.refId?.startsWith('chunk:') || !take.key || !isKey(take.key)) return null;
   const chunk = chunkById(take.refId.slice(6));
   if (!chunk) return null;
   return {
-    kind: 'grid', beatMs: take.grid.beatMs, startMs: take.grid.startMs, countInBars: take.grid.countInBars, loopBars: take.grid.loopBars,
+    kind: 'grid', beatMs: take.grid.beatMs, startMs: take.grid.startMs, countInBars: take.grid.countInBars, loopBars: playedBars(take),
     chunkId: chunk.id, key: take.key, bars: realise(chunk, take.key),
   };
 }

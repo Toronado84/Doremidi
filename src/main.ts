@@ -24,6 +24,8 @@ import { mountLibrary } from './screens/library.ts';
 import { mountYou } from './screens/you.ts';
 import { mountTry } from './screens/try.ts';
 import { mountPiece } from './screens/piece.ts';
+import { mountHear } from './screens/hear.ts';
+import { mountDeck } from './screens/deck.ts';
 import { mountTake } from './screens/take.ts';
 import { mountData } from './screens/data.ts';
 import { openSheet } from './ui/kit/sheet.ts';
@@ -36,7 +38,11 @@ interface Page { title: string; ask: string; mount: Mount }
 function pageFor(r: Route): Page {
   switch (r.dest) {
     case 'today': return { title: 'Today', ask: 'Today', mount: (root) => mountToday(root) };
-    case 'play': return r.sub === 'piece'
+    case 'play': return r.sub === 'hear'
+      ? { title: 'Hear', ask: 'Ear training', mount: (root) => mountHear(root) }
+      : r.sub === 'deck'
+      ? { title: 'Deck', ask: 'Voicing deck', mount: (root) => mountDeck(root) }
+      : r.sub === 'piece'
       ? { title: 'Piece', ask: 'Piece', mount: (root, rt) => mountPiece(root, rt.arg) }
       : r.sub === 'loop'
       ? { title: 'Try', ask: 'Try', mount: (root, rt) => mountTry(root, rt.arg) }

@@ -1,8 +1,8 @@
 // The route map (spec B2). Pure: no DOM. Old routes redirect for one release.
 //
 //   #/today
-//   #/play[/free | /drill/:id | /piece/:id | /loop/:chunk]
-//   #/library[/pieces | /tunes | /lessons | /chunks | /course]
+//   #/play[/free | /drill/:id | /piece/:id | /loop/:chunk | /hear | /deck]
+//   #/library[/pieces | /tunes | /lessons | /chunks | /decks | /course]
 //   #/you[/tendencies | /skills | /takes | /goals | /notebook]
 //   #/drawer/(settings | diagnostics | import | data)
 //   #/scan[/verify/:id]
@@ -26,8 +26,8 @@ export interface Route {
 
 const SUBS: Record<string, readonly string[]> = {
   today: [],
-  play: ['free', 'drill', 'piece', 'loop'],
-  library: ['pieces', 'tunes', 'lessons', 'chunks', 'course'],
+  play: ['free', 'drill', 'piece', 'loop', 'hear', 'deck'],
+  library: ['pieces', 'tunes', 'lessons', 'chunks', 'decks', 'course'],
   you: ['tendencies', 'skills', 'takes', 'goals', 'notebook', 'learning', 'calendar', 'notes', 'compare'],
   drawer: ['settings', 'diagnostics', 'import', 'data', 'kit'],
   take: [],

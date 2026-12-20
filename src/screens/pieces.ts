@@ -1,11 +1,14 @@
 // Pieces (B6.4, B6.5): the list, the piece sheet, scan, send, and the verify screen.
 import { app } from '../app.ts';
 import { claudeLink } from '../core/askcard.ts';
-import { LAYERS, layerNotes } from '../core/layers.ts';
+import { layerNotes } from '../core/layers.ts';
+import { ladderOf, RUNGS, toggleRung } from '../core/form.ts';
+import { tagLine, tagsOf } from '../core/tags.ts';
+import { KEYS } from '../core/theory.ts';
 import { barsToCheck, checkAll, type Piece } from '../core/piece.ts';
 import { pieceFromMusicXml, xmlTextOf } from '../core/musicxml.ts';
 import { band } from '../io/band.ts';
-import { deletePiece, getDraft, getPiece, getScan, getPendingScan, latestScan, listPieces, savePiece, saveScan, setDraft, setPendingScan, type Scan } from '../store/pieces.ts';
+import { deletePiece, getDraft, getPiece, getScan, getPendingScan, latestScan, listPieces, savePiece, saveScan, setBoss, setDraft, setPendingScan, type Scan } from '../store/pieces.ts';
 import { h, toast } from '../ui/dom.ts';
 import { pinchView, type View } from '../ui/pinchview.ts';
 import { openImporter } from '../ui/importer.ts';
@@ -40,8 +43,9 @@ export function mountPieces(body: HTMLElement): () => void {
     if (!alive) return;
     if (!ps.length) { list.replaceChildren(emptyState('No pieces yet. Photograph a lead sheet, or open a MusicXML file from your notation app.')); return; }
     list.replaceChildren(h('ul', { class: 'list' }, ps.map((p) => h('li', {}, h('a', { class: 'row-card', href: `#/library/pieces/${p.id}` },
-      progressRing((p.layersDone?.length ?? 0) / LAYERS.length, `${p.layersDone?.length ?? 0}/5`, 48),
-      h('span', { class: 'grow' }, h('b', {}, p.title), h('span', { class: 'tag' }, `${p.key} · ${p.time} · ${p.bars.length} bars · ${p.kind}${p.lastPlayed ? ` · played ${when(p.lastPlayed)}` : ''}`)))))));
+      progressRing(ladderOf(p).rungs.filter((r) => r.done).length / RUNGS.length, `${ladderOf(p).rungs.filter((r) => r.done).length}/8`, 48),
+      h('span', { class: 'grow' }, h('b', {}, p.title, p.boss ? h('span', { class: 'badge' }, 'Boss tune') : ''), h('span', { class: 'tag' }, `${p.key} · ${p.time} · ${p.bars.length} bars · ${p.kind}${p.lastPlayed ? ` · played ${when(p.lastPlayed)}` : ''}`),
+        tagsOf(p).length ? h('span', { class: 'tag' }, tagLine(tagsOf(p), 2)) : ''))))));
   });
   return () => { alive = false; };
 }
@@ -55,19 +59,25 @@ export function mountPieceSheet(root: HTMLElement, id: string): () => void {
     const p = await getPiece(id);
     if (!alive) return;
     if (!p) { body.replaceChildren(emptyState('That piece is not on this phone.')); return; }
-    const done = new Set(p.layersDone ?? []);
+    const lad = ladderOf(p);
+    const doneN = lad.rungs.filter((r) => r.done).length;
+    const tags = tagsOf(p);
     body.replaceChildren(
-      h('header', {}, h('div', { class: 'eyebrow' }, `${p.kind} · ${p.key} · ${p.time} · ${p.tempo} BPM`), h('h1', {}, p.title)),
-      h('div', { class: 'row' }, button('Start', { kind: 'primary', onclick: () => { location.hash = `#/play/piece/${p.id}`; } }), progressRing(done.size / LAYERS.length, `${done.size}/5`)),
-      h('section', { class: 'card' }, h('span', { class: 'lbl' }, 'Layers'),
-        h('ol', { class: 'milestones' }, LAYERS.map((l) => {
-          const dis = l.id === 'melody' && p.kind === 'chart';
-          return h('li', { class: done.has(l.id) ? 'done' : '' }, h('button', { type: 'button', class: 'ms', disabled: dis, 'aria-pressed': String(done.has(l.id)), 'aria-label': `${l.name}: ${l.what}. ${done.has(l.id) ? 'Learned' : 'Not yet'}`, onclick: async () => {
-            const next = new Set(done); if (next.has(l.id)) next.delete(l.id); else next.add(l.id);
-            await savePiece({ ...p, layersDone: [...next] }); void draw();
-          } }, h('i', {}, done.has(l.id) ? '✓' : '·'), h('span', {}, `${l.name} · ${dis ? 'a chart has no melody' : l.what}`)));
+      h('header', {}, h('div', { class: 'eyebrow' }, `${p.kind} · ${p.key} · ${p.time} · ${p.tempo} BPM${p.boss ? ' · boss tune' : ''}`), h('h1', {}, p.title)),
+      h('div', { class: 'row' }, button('Start', { kind: 'primary', onclick: () => { location.hash = `#/play/piece/${p.id}`; } }), progressRing(doneN / RUNGS.length, `${doneN}/8`)),
+      h('section', { class: 'card' }, h('span', { class: 'lbl' }, 'The ladder'),
+        h('ol', { class: 'milestones' }, lad.rungs.map((r) => {
+          return h('li', { class: r.done ? 'done' : '' }, h('button', { type: 'button', class: 'ms', disabled: r.na, 'aria-pressed': String(r.done), 'aria-label': `Rung ${r.n}, ${r.name}: ${r.what}. ${r.na ? 'Not applicable to a chart' : r.done ? 'Done' : 'Not yet'}`, onclick: async () => {
+            await savePiece({ ...p, layersDone: toggleRung(p.layersDone, r.id) }); void draw();
+          } }, h('i', {}, r.done ? '✓' : String(r.n)), h('span', {}, `${r.name} · ${r.na ? 'a chart has no melody' : r.what}`)));
         })),
-        h('p', { class: 'hint' }, 'Tap a layer when you can play it clean. The teacher never marks one for you.')),
+        h('p', { class: 'hint' }, lad.cleared ? 'All eight rungs. This tune is yours.' : `Next rung: ${lad.current!.name}. Tap a rung when you can do it clean. The teacher never marks one for you.`)),
+      h('section', { class: 'card' }, h('span', { class: 'lbl' }, 'Boss tune'),
+        h('p', { class: 'hint' }, p.boss ? (lad.cleared ? 'Boss tune cleared. Choose another when you are ready.' : 'This is your boss tune: the one tune you are taking up all eight rungs.') : 'Pick one tune to take all the way up the ladder. One at a time.'),
+        button(p.boss ? 'Let it go' : 'Make this my boss tune', { kind: 'secondary', onclick: async () => { await setBoss(p.boss ? null : p.id); void draw(); } })),
+      tags.length ? h('section', { class: 'card' }, h('span', { class: 'lbl' }, 'Found in this tune'),
+        h('ul', { class: 'list' }, tags.map((t) => h('li', {}, h('a', { class: 'row-card', href: `#/play/loop/${t.chunkId}/${KEYS[t.at[0].tonic]}/80/100` }, h('span', { class: 'grow' }, h('b', {}, t.name), h('span', { class: 'tag' }, `bars ${t.at.map((a) => a.from === a.to ? a.from : `${a.from}–${a.to}`).join(', ')}`)))))),
+        h('p', { class: 'hint' }, 'Tap one to loop it in the key it appears in. Matched from the chord symbols, on this phone.')) : '',
       h('p', { class: 'hint' }, p.notes ?? ''),
       h('p', { class: 'hint' }, `Read ${when(p.createdAt)} from ${p.source === 'photo' ? 'a photo' : p.source === 'musicxml' ? 'MusicXML' : 'your own entry'}. ${p.bars.length} bars.`),
       h('div', { class: 'row' }, button('Delete this piece', { kind: 'secondary', destructive: true, onclick: () => confirmSheet({ title: 'Delete this piece', line: 'The piece and its photo are removed from this phone. Takes of it stay.', confirmLabel: 'Delete', cancelLabel: 'Keep it', destructive: true, onConfirm: async () => { await deletePiece(p.id); location.hash = '#/library/pieces'; } }) })),

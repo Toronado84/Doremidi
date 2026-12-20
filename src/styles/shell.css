@@ -313,3 +313,19 @@ a.today-card { background: var(--s1); border: 1px solid var(--hairline); border-
 .field { display: grid; gap: var(--s-1); margin-top: var(--s-2); }
 .bar-cell.cur { outline: 1px solid var(--teal); }
 html[data-layout='compact-landscape'] .verify-scroll { max-height: 40vh; }
+
+/* ---- Stage 8: ladder, fade, hear the function, voicing deck ---- */
+.badge { display: inline-block; margin-left: var(--s-2); padding: 2px var(--s-2); border: 1px solid var(--teal); border-radius: 999px; font-family: var(--font-mono); font-size: var(--t12); letter-spacing: var(--mono-track); text-transform: uppercase; color: var(--teal-bright); vertical-align: middle; }
+.pcell.faded b { color: var(--mute); }
+.pcell.faded { border-style: dashed; cursor: pointer; }
+.hear-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+.hear-opt { display: grid; gap: 2px; min-height: 72px; justify-items: center; align-content: center; padding: var(--s-2); }
+.hear-opt b { font-family: var(--font-display); font-weight: 500; font-size: var(--t22); }
+.hear-opt .lbl { font-size: var(--t12); text-align: center; text-transform: none; letter-spacing: 0; }
+.hear-opt.right { border-color: var(--teal); background: var(--deep); }
+.deck-chord { display: grid; gap: var(--s-1); padding: var(--s-4); background: var(--s1); border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.deck-chord b { font-family: var(--font-display); font-weight: 500; font-size: var(--t32); color: var(--paper); }
+.deck-chord .mono { color: var(--soft); }
+.bridge p { margin: var(--s-1) 0 var(--s-2); color: var(--soft); }
+.bridge a.btn { text-decoration: none; }
+html[data-layout='compact-landscape'] .hear-options { grid-template-columns: repeat(6, 1fr); }
