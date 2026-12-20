@@ -242,3 +242,23 @@ html[data-layout='compact-portrait'] .play .symbol { font-size: var(--t56); }
 .debrief .more summary { min-height: 56px; display: flex; align-items: center; cursor: pointer; }
 .take-when { margin: var(--s-1) 0 0; }
 details.card > summary { min-height: 56px; display: flex; align-items: center; cursor: pointer; }
+
+/* Today fits one screen (B6.1): in the compact layouts the essentials sit above the fold.
+   The blocks become a row of small labelled dots; the full list is one tap away in the session. */
+html[data-layout^='compact'] .today { gap: var(--s-3); }
+html[data-layout^='compact'] .today-links, html[data-layout^='compact'] .today-foot .quiet { display: none; }
+html[data-layout^='compact'] .start-zone { padding: 0; gap: var(--s-3); }
+html[data-layout^='compact'] .blocks { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-1) var(--s-3); width: 100%; }
+html[data-layout^='compact'] .blocks li { display: inline-flex; gap: 6px; align-items: baseline; }
+html[data-layout^='compact'] .blocks li > span:last-child:not(.plan-min) { display: none; }
+html[data-layout^='compact'] .today-foot { grid-template-columns: minmax(0, 1fr); padding-top: var(--s-2); justify-items: center; }
+html[data-layout^='compact'] .miniring { width: 44px; height: 44px; }
+html[data-layout='compact-portrait'] .teacher-line { font-size: var(--t14); line-height: 21px; max-width: none; }
+html[data-layout='compact-portrait'] button.hero-start { min-height: 72px; font-size: var(--t28, 28px); }
+html[data-layout='compact-portrait'] .set-toggle { min-height: 56px; }
+html[data-layout='compact-landscape'] .today { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: var(--s-5); }
+html[data-layout='compact-landscape'] .today-head, html[data-layout='compact-landscape'] .set-wrap, html[data-layout='compact-landscape'] .today-foot { grid-column: 1 / -1; }
+html[data-layout='compact-landscape'] .checkin { grid-column: 1; grid-row: 2; }
+html[data-layout='compact-landscape'] .start-zone { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); }
+html[data-layout='compact-landscape'] button.hero-start { min-width: 0; width: 100%; }
+html[data-layout='compact-landscape'] .teacher-line { font-size: var(--t14); line-height: 21px; }
