@@ -17,9 +17,13 @@ function keyName(midi: number, flats: boolean): { key: string; acc: string } {
 }
 
 /** Draw `bars` (1-based numbers) of the right hand, a few to a line. Returns when drawn. */
-export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: number, perLine?: number): Promise<void> {
+export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: number, perLine?: number): Promise<Map<number, HTMLElement>> {
   const VF = await import('vexflow');
   host.replaceChildren();
+  const inner = document.createElement('div');
+  inner.className = 'staff-inner';
+  host.append(inner);
+  const marks = new Map<number, HTMLElement>();
   const flats = FLAT_KEYS.includes(p.key);
   const width = Math.max(280, host.clientWidth || 360);
   // Bigger notation: drawn at 1.6x, one bar to a line on a phone held upright, two when there is room.
@@ -30,7 +34,7 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
   const count = to - from + 1;
   const lines = Math.ceil(count / per);
   const LINE = 150;
-  const renderer = new VF.Renderer(host as HTMLDivElement, VF.Renderer.Backends.SVG);
+  const renderer = new VF.Renderer(inner as HTMLDivElement, VF.Renderer.Backends.SVG);
   renderer.resize(width, Math.ceil((lines * LINE + 20) * S));
   const ctx = renderer.getContext();
   ctx.scale(S, S);
@@ -51,8 +55,18 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
     // Bar number and the chords above the bar, in words.
     ctx.fillText(String(n), x + 2, y - 26);
     ctx.setFont('Space Grotesk, sans-serif', 14, 'normal');
-    ctx.fillText(bar.chords.join('   '), x + 8, y - 8);
+    // Chords stay small and quiet: the notes are what is being read. One chord per share of the bar.
+    ctx.setFillStyle('#A9B8B5');
+    ctx.setFont('Space Grotesk, sans-serif', 11, 'normal');
+    const k = Math.max(1, bar.chords.length);
+    bar.chords.forEach((c, ci) => ctx.fillText(c, x + 8 + ci * Math.floor((barW - 16) / k), y - 8));
+    ctx.setFillStyle('#EEF3F1');
     ctx.setFont('JetBrains Mono, monospace', 11, 'normal');
+    const mark = document.createElement('div');
+    mark.className = 'scur';
+    mark.style.cssText = `left:${Math.round(x * S)}px;top:${Math.round((y - 20) * S)}px;width:${Math.round(barW * S)}px;height:${Math.round((LINE - 36) * S)}px`;
+    inner.append(mark);
+    marks.set(n, mark);
     let hand: PNote[] = [];
     try { hand = parseHand(bar.rh); } catch { /* the verify screen shows why */ }
     if (!hand.length) continue;
@@ -74,4 +88,5 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
     voice.draw(ctx, stave);
     beams.forEach((b) => { b.setStyle(ink); b.setContext(ctx).draw(); });
   }
+  return marks;
 }

@@ -329,3 +329,8 @@ html[data-layout='compact-landscape'] .verify-scroll { max-height: 40vh; }
 .bridge p { margin: var(--s-1) 0 var(--s-2); color: var(--soft); }
 .bridge a.btn { text-decoration: none; }
 html[data-layout='compact-landscape'] .hear-options { grid-template-columns: repeat(6, 1fr); }
+
+/* Staff view follows the playing bar */
+.staff-inner { position: relative; }
+.scur { position: absolute; border: 2px solid transparent; border-radius: 10px; pointer-events: none; }
+.scur.on { border-color: var(--teal); background: rgba(43, 196, 180, 0.08); }

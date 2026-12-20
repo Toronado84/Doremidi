@@ -26,7 +26,8 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
   })();
 
   function build(p: Piece) {
-    let view: View = 'chart', layer: Layer = 'together', speed = 85, loop = false, playing = false, t0 = 0;
+    const hasNotes = p.bars.some((b) => b.rh.trim() !== '');
+    let view: View = hasNotes ? 'staff' : 'chart', layer: Layer = 'together', speed = 85, loop = false, playing = false, t0 = 0;
     let fade: FadeLevel = 0, forming = false;
     let from = 1, to = p.bars.length;
     const order = () => playBars(p).filter((b) => b >= from && b <= to);
@@ -36,6 +37,12 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
     const counter = h('p', { class: 'counter mono', 'aria-live': 'off' }, '');
     const ctl = h('div', { class: 'stack' });
     const cells = new Map<number, HTMLElement>();
+    let marks = new Map<number, HTMLElement>();
+    let lastBar = 0;
+    const follow = (n: number) => {
+      marks.forEach((m, k) => m.classList.toggle('on', k === n));
+      if (n !== lastBar && view === 'staff') { lastBar = n; marks.get(n)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    };
 
     const drawGrid = () => {
       cells.clear();
@@ -52,11 +59,12 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
       }));
     };
     const drawStaffView = async () => {
+      if (!hasNotes) { staff.replaceChildren(h('p', { class: 'muted' }, 'This piece holds chords only, so there are no notes to draw. Send the page to Claude again and ask for the right hand, then import the new PIECE block.')); return; }
       staff.textContent = 'Drawing the staff…';
       try {
         const { drawStaff } = await import('../ui/staff.ts');
         if (!alive) return;
-        await drawStaff(staff, p, from, Math.min(to, from + 7), 2);
+        marks = await drawStaff(staff, p, from, to);
       } catch { staff.textContent = 'The staff view could not load. The chart view still works.'; }
     };
     const paintView = () => {
@@ -65,7 +73,7 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
       if (view === 'staff') void drawStaffView(); else drawGrid();
     };
 
-    const stop = () => { playing = false; cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); counter.textContent = ''; cells.forEach((c) => c.classList.remove('cur')); paintCtl(); };
+    const stop = () => { playing = false; cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); counter.textContent = ''; cells.forEach((c) => c.classList.remove('cur')); marks.forEach((m) => m.classList.remove('on')); lastBar = 0; paintCtl(); };
     const play = () => {
       if (playing) { stop(); return; }
       const notes = layerNotes(p, layer, bpm(), [from, to]);
@@ -81,6 +89,7 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
         let i = 0;
         while (i + 1 < bars.length && starts[i + 1] <= el) i++;
         cells.forEach((c, n) => c.classList.toggle('cur', n === bars[Math.max(0, i)]));
+        follow(bars[Math.max(0, i)]);
         counter.textContent = `Bar ${bars[Math.max(0, i)]} of ${p.bars.length}`;
         raf = requestAnimationFrame(tick);
       };
@@ -114,6 +123,7 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
           const chorus = Math.floor(i / g.length) + 1, inBar = order[i % g.length];
           counter.textContent = `Chorus ${Math.min(chorus, choruses)} of ${choruses} · bar ${inBar}`;
           cells.forEach((c, n) => c.classList.toggle('cur', n === inBar));
+          follow(inBar);
         }
         raf = requestAnimationFrame(tick);
       };

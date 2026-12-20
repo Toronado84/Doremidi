@@ -408,3 +408,9 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - Settings: MIDI and audio input, channel map, player channels, hand split, note naming (scientific or Elektron), flats or sharps, session length, coach detail, fallback tempo, Coach Project ID, export and import.
 - IndexedDB with versioned migrations; all stores from the brief created.
 - Design tokens in `src/styles/tokens.css`.
+
+
+### Notes-first piece player
+- Pieces that have right-hand notes now open on the Staff view, one bar to a line on a phone, with the chords small and quiet above each bar.
+- The playing bar is outlined on the staff and scrolled into view as the piece plays (also during Keep the form).
+- A chords-only piece says so on the Staff view instead of drawing empty staves.
