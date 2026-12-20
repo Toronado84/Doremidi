@@ -26,12 +26,15 @@ export type MidiStatus =
   | { state: 'ready'; ports: PortView[]; mode: ListenMode; selectedId: string | null; scannedAt: number };
 
 type Listener = (e: TimedMidiEvent) => void;
+/** Every message exactly as received (spec M2): the driver's timeStamp, the bytes, the port. */
+export type RawListener = (ts: number, data: Uint8Array, portId: string, portName: string) => void;
 
 export class MidiIn {
   private access: MIDIAccess | null = null;
   private attached = new Map<string, MIDIInput>();
   private errors = new Map<string, string>();
   private listeners = new Set<Listener>();
+  private rawListeners = new Set<RawListener>();
   private statusListeners = new Set<(s: MidiStatus) => void>();
   private mode: ListenMode = 'all';
   private selectedId: string | null = null;
@@ -42,6 +45,12 @@ export class MidiIn {
   onEvent(fn: Listener): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** Raw bytes for the recorder. Called before parsing so nothing is lost to it. */
+  onRaw(fn: RawListener): () => void {
+    this.rawListeners.add(fn);
+    return () => this.rawListeners.delete(fn);
   }
 
   onStatus(fn: (s: MidiStatus) => void): () => void {
@@ -121,6 +130,8 @@ export class MidiIn {
       const name = port.name ?? port.id;
       port.onmidimessage = (msg: MIDIMessageEvent) => {
         if (!msg.data) return;
+        const ts = msg.timeStamp || performance.now();
+        if (this.rawListeners.size) this.rawListeners.forEach((fn) => fn(ts, msg.data!, port.id, name));
         const timed = { ...parseMidi(msg.data), t: msg.timeStamp || performance.now(), src: name } as TimedMidiEvent;
         this.listeners.forEach((fn) => fn(timed));
       };

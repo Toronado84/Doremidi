@@ -153,7 +153,7 @@ test('graph: builds on and used in', async () => {
 
 test('storage: audio never leaves the phone', async () => {
   const { EXPORTED, STORES, DB_VERSION } = await import('../src/store/db.ts');
-  assert.equal(DB_VERSION, 2);
+  assert.equal(DB_VERSION, 3);
   assert.ok(STORES.includes('audioRefs') && !EXPORTED.includes('audioRefs'));
   for (const s of ['lessons', 'sets', 'songs', 'phrases', 'nodes', 'links', 'monthlyTakes'] as const) assert.ok(EXPORTED.includes(s));
 });

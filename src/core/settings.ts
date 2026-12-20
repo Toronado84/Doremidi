@@ -1,6 +1,7 @@
 // App settings: defaults, channel roles and validation. Pure, no DOM.
 import type { Accidentals, Naming } from './notes.ts';
 import type { MidiEvent } from './midi-parse.ts';
+import type { CapabilityReport, TimingResult } from './capture/diagtests.ts';
 
 export interface ChannelMap {
   bass: number;      // Roland T-8 via Digitakt II MIDI track: the backing root
@@ -46,6 +47,12 @@ export interface Settings {
   haptics: boolean;
   /** A soft UI tick and a two-note resolve; off by default. */
   uiSound: boolean;
+  /** Fewer moving things, flat surfaces, no glow (Part B). Reduced-motion is honoured separately. */
+  lowStimulation: boolean;
+  /** Result of the Timing test; null until it has been run. [T] */
+  timing: TimingResult | null;
+  /** Result of the Capability test ("What does my piano send?"). [T] */
+  capability: CapabilityReport | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -73,6 +80,9 @@ export const DEFAULT_SETTINGS: Settings = {
   standMode: false,
   haptics: false,
   uiSound: false,
+  lowStimulation: false,
+  timing: null,
+  capability: null,
 };
 
 export type Role = 'player' | 'bass' | 'chords' | 'synth' | 'pattern' | 'ignore' | 'system';
@@ -137,8 +147,10 @@ export function normaliseSettings(raw: unknown): Settings {
       if (/^\d{1,2}$/.test(k) && typeof v === 'string') s.levinePages[k] = v.slice(0, 12);
     }
   }
-  for (const k of ['onboarded', 'standMode', 'haptics', 'uiSound'] as const) if (typeof r[k] === 'boolean') s[k] = r[k] as boolean;
+  for (const k of ['onboarded', 'standMode', 'haptics', 'uiSound', 'lowStimulation'] as const) if (typeof r[k] === 'boolean') s[k] = r[k] as boolean;
   if (typeof r.latencyMs === 'number' && Math.abs(r.latencyMs) <= 400) s.latencyMs = Math.round(r.latencyMs);
+  if (r.timing && typeof r.timing === 'object' && typeof (r.timing as TimingResult).floorMs === 'number') s.timing = r.timing as TimingResult;
+  if (r.capability && typeof r.capability === 'object' && typeof (r.capability as CapabilityReport).seconds === 'number') s.capability = r.capability as CapabilityReport;
   if (Number.isInteger(r.woodshedUnit) && (r.woodshedUnit as number) >= 1 && (r.woodshedUnit as number) <= 10) s.woodshedUnit = r.woodshedUnit as number;
   return s;
 }
