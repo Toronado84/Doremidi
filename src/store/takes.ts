@@ -58,8 +58,8 @@ export async function getTake(id: string): Promise<Take | null> {
 
 export async function deleteTake(id: string): Promise<void> {
   const d = await db();
-  const tx = d.transaction(['takes', 'takeEvents'], 'readwrite');
-  await Promise.all([tx.objectStore('takes').delete(id), tx.objectStore('takeEvents').delete(id), tx.done]);
+  const tx = d.transaction(['takes', 'takeEvents', 'findings'], 'readwrite');
+  await Promise.all([tx.objectStore('takes').delete(id), tx.objectStore('takeEvents').delete(id), tx.objectStore('findings').delete(id), tx.done]);
 }
 
 /** Drop raw events past retention; summaries and the ledger stay (M8). */

@@ -218,3 +218,27 @@ html[data-layout='compact-portrait'] .set-wrap[data-open='0'] .tiles { display: 
 .set-toggle .set-sum { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
 /* Play: the placeholder word never needs to be huge in portrait */
 html[data-layout='compact-portrait'] .play .symbol { font-size: var(--t56); }
+
+/* Stage 5: aim chips before a take */
+.aim-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.aim-row[hidden] { display: none; }
+.aim-row .lbl { margin-right: var(--s-1); }
+
+/* Debrief (A6) */
+.debrief { display: grid; gap: var(--s-4); }
+.debrief-head h2 { font-size: var(--t22); line-height: 1.25; margin: var(--s-1) 0 0; font-weight: 500; }
+.debrief p { margin: 0; line-height: 1.5; }
+.debrief .card > p + p { margin-top: var(--s-2); }
+.debrief .aim { color: var(--soft); }
+.debrief .fixcard { border-color: rgba(245, 165, 36, 0.45); }
+.debrief .barstrip { display: flex; flex-wrap: wrap; gap: var(--s-1); list-style: none; padding: 0; margin: var(--s-2) 0; }
+.debrief .barstrip li.gap { margin-left: var(--s-2); }
+.debrief .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.debrief .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
+.debrief table.compare { width: 100%; border-collapse: collapse; font-size: var(--t14); }
+.debrief table.compare th, .debrief table.compare td { text-align: left; padding: var(--s-1) var(--s-2) var(--s-1) 0; color: var(--soft); font-weight: 400; }
+.debrief table.compare thead th { font-family: var(--font-mono); font-size: var(--t12); color: var(--mute); text-transform: uppercase; letter-spacing: var(--mono-track); }
+.debrief table.compare td { color: var(--paper); font-family: var(--font-mono); }
+.debrief .more summary { min-height: 56px; display: flex; align-items: center; cursor: pointer; }
+.take-when { margin: var(--s-1) 0 0; }
+details.card > summary { min-height: 56px; display: flex; align-items: center; cursor: pointer; }

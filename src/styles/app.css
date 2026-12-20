@@ -143,7 +143,7 @@ textarea { padding: var(--gap-3) var(--gap-4); resize: vertical; line-height: 1.
 input[type='number'] { font-family: var(--font-mono); }
 
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; padding: 3px; gap: 3px; background: rgba(11, 17, 20, 0.6); }
-.seg button { border: 0; background: transparent; box-shadow: none; border-radius: 999px; color: var(--soft); min-height: 48px; padding: 0 var(--gap-4); }
+.seg button { border: 0; background: transparent; box-shadow: none; border-radius: 999px; color: var(--soft); min-height: 56px; min-width: 56px; padding: 0 var(--gap-4); }
 .seg button[aria-pressed='true'] { background: var(--teal); color: var(--ink); }
 
 .field { display: grid; gap: var(--gap-2); }

@@ -289,3 +289,9 @@ Also not built: Units 3 and later of the Levine course (only Units 1-2 exist; th
 - Several tables (`nodes`, `links`, `songs`, `phrases`, `takes`, `bridgeCards`, `plans`, `monthlyTakes`) exist but nothing writes to them yet. The graph is rebuilt in memory from the course, chunks, Sets and lessons.
 - Note listeners now fire on a microtask, after the held-notes map is updated (fixed in Stage 3). Anything that reads `app.sounding()` inside an `onNote` callback relies on this order.
 - The `body::after` grain layer is fixed and sits above the app. If touch targets ever misbehave, check that it keeps `pointer-events: none`.
+
+## Stage 5 addendum (20 Dec 2026)
+
+- `src/core/teacher/` is the Teacher Engine: `analyse.ts` (one entry, `analyseTake`), `align.ts`, `metrics/*`, `contrast.ts`, `diagnose.ts`, `debrief.ts` (templates), `takeblock.ts`, `thresholds.ts` (every constant), `reference.ts` (chord grid from `take.grid` and `refId = chunk:<id>`).
+- `src/store/analysis.ts` keeps analyses in the `findings` store; `io/recorder.ts` analyses a take when it stops. `ui/debrief.ts` lays the card out; `screens/take.ts` hosts it; `screens/try.ts` runs a Try at `#/play/loop/<chunk>/<key>/<tempo>/<speed%>`.
+- Tests: `tests/teacher.test.ts` with `tests/helpers/takegen.ts` (inject a fault, assert the engine finds that fault).

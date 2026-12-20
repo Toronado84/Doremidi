@@ -117,14 +117,16 @@ export function describe(f: Finding, _a: Analysis, totalBars: number): string {
   }
 }
 
-const whyText = (type: ProblemType, c: Confidence): string => {
+const whyText = (type: ProblemType, c: Confidence, a: Analysis): string => {
   const lead = hedge(c, 'This is', 'This looks like', 'This might be');
   switch (type) {
     case 'coordination': return `${lead} a preparation problem, not a note problem.`;
     case 'knowledge': return `${lead} a knowledge problem: the note, not the hands.`;
     case 'reading': return `${lead} a reading problem: the chord arrives late, then the hands move.`;
     case 'attention': return `${lead} tiredness or attention: it gets worse as the take goes on.`;
-    case 'feel': return `${lead} a feel problem: the notes are right, the time or touch differs.`;
+    case 'feel': return a.metrics.chordToneShare !== null && a.metrics.chordToneShare >= 0.85
+      ? `${lead} a feel problem: the notes are right, the time or touch differs.`
+      : `${lead} a feel problem: how it is played, not which notes.`;
   }
 };
 
@@ -146,7 +148,7 @@ function exercise(f: Finding | null, win: Finding | null, a: Analysis, o: Debrie
       launch: chunkId && a.key ? { chunkId, key: a.key, tempo, bars: null, aim: a.aim ?? '' } : null };
   }
   const bars: [number, number] = f.scope.bars ?? [1, total];
-  const range = bars[0] === bars[1] ? `Bar ${bars[0]}` : `Bars ${bars[0]}–${bars[1]}`;
+  const range = !a.hasRef ? 'Any four bars' : bars[0] === bars[1] ? `Bar ${bars[0]}` : `Bars ${bars[0]}–${bars[1]}`;
   const base = { bars, minutes: 2, findingId: f.id };
   if (f.plateau) {
     const m = METHODS[(a.takeId.length + total) % METHODS.length];
@@ -236,7 +238,7 @@ export function buildDebrief(a: Analysis, o: DebriefOpts = {}): Debrief {
       fixLines.push(S(`${lead} ${w.text}: ${w.hit.n} of ${w.hit.of}, and ${w.rest.n} of ${w.rest.of} other beats.`, fix));
     }
     if (fix.plateau) fixLines.push(S('You have played this several times with no change. Stop repeating it; change how you practise it.', fix));
-    else if (fix.type) fixLines.push(S(whyText(fix.type, fix.confidence), fix));
+    else if (fix.type) fixLines.push(S(whyText(fix.type, fix.confidence, a), fix));
   }
   const ex = exercise(fix, win, a, o, total);
   const tryLine = S(ex.text, byId(ex.findingId) ?? base);

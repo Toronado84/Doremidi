@@ -12,6 +12,8 @@ import { band, type ReplayNote } from '../io/band.ts';
 import { chordAtBeat, chunkById, realise } from '../core/chunks.ts';
 import { addErrors, loadMastery, saveMastery, saveSession } from '../store/woodshed.ts';
 import { openAsk } from '../ui/ask.ts';
+import { recorder } from '../io/recorder.ts';
+import { AIMS } from '../core/teacher/debrief.ts';
 import { h, rafThrottle, toast } from '../ui/dom.ts';
 import { Piano, type LitKey } from '../ui/piano.ts';
 import { TimingField } from '../ui/timingfield.ts';
@@ -115,6 +117,8 @@ export interface RunOptions {
   nextHint?: (m: MasteryMap) => string;
   /** Header label, e.g. the Set's chunk and keys. */
   label?: string;
+  /** A loop run on its own (a Try): its result offers the Debrief instead of Next. */
+  standalone?: boolean;
 }
 
 export function runSession(root: HTMLElement, plan: SessionPlan, mastery: MasteryMap, exit: () => void, opts: RunOptions = {}): () => void {
@@ -184,7 +188,7 @@ export function runSession(root: HTMLElement, plan: SessionPlan, mastery: Master
     tick();
     const res = resultFor(item);
     current = item.drill.kind === 'loop'
-      ? loopSet(item, res, (w) => { lastWorst = w; }, next)
+      ? loopSet(item, res, (w) => { lastWorst = w; }, next, !!opts.standalone)
       : chordSet(item, res, next);
     stage.replaceChildren(current.el);
   };
@@ -404,7 +408,9 @@ interface Worst { bar: BarResult; you: ReplayNote[]; try: ReplayNote[]; bpm: num
 
 const LOOP_BARS = 8;
 
-function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, done: () => void): SetApi {
+let currentAim = '';
+
+function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, done: () => void, standalone = false): SetApi {
   const acc = keyAcc(item.key);
   const goal = item.drill.goal!;
   const chunk = item.chunk ? chunkById(item.chunk) : null;
@@ -420,6 +426,15 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
   const status = h('p', { class: 'hint' }, item.drill.how);
   const resultBox = h('div', { class: 'loop-result' });
   const startBtn = h('button', { class: 'primary big-start' }, `Start the band · ${bpm} BPM`);
+  // The aim is set before the take, never after (A6.5). One tap; "No aim" is allowed.
+  const aimRow = h('div', { class: 'aim-row', role: 'group', 'aria-label': 'Aim for this take' }, h('span', { class: 'lbl' }, 'Aim'),
+    ...AIMS.map((a) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(currentAim === a.id), onclick: (e: Event) => {
+      currentAim = a.id;
+      aimRow.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+    } }, a.label)));
+  const refId = chunk ? `chunk:${chunk.id}` : item.skill && !item.chunk ? 'chunk:maj-251' : undefined;
+  let takeId: string | null = null;
+  const debriefBtn = h('button', { class: 'primary', hidden: true, onclick: () => { location.hash = `#/take/${encodeURIComponent(takeId!)}`; } }, 'Debrief');
   let grid: GridState | null = null;
   const notes: LoopNote[] = [];
   const raw: { note: number; on: number; off: number | null; vel: number }[] = [];
@@ -427,6 +442,7 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
   let endTimer = 0;
   let judgedBars = 0;
   let lastBeat = 0;
+  let recording = false;
 
   const beatMs = 60000 / bpm;
   const barStart = (bar: number) => grid!.refTime + (bar - 1) * 4 * beatMs;
@@ -481,6 +497,11 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
   const finish = () => {
     cancelAnimationFrame(raf);
     band.stop();
+    // The take ends with the loop. Saving it and listening to it happen after the screen is up.
+    if (recording) {
+      recording = false;
+      void recorder.stop().then((t) => { takeId = t?.id ?? null; if (t && standalone) { debriefBtn.hidden = false; nextBtn.hidden = true; } });
+    }
     const r = scoreLoop(goal, notes, bars, chordAt, acc);
     res.reps += r.bars.length;
     res.correct += r.bars.filter((b) => b.ok).length;
@@ -505,6 +526,7 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
     showLoopResult(r, worst);
   };
 
+  const nextBtn = h('button', { class: 'primary', onclick: () => done() }, 'Next');
   const showLoopResult = (r: LoopResult, worst: Worst | null) => {
     const landed = r.bars.filter((b) => b.ok).length;
     resultBox.replaceChildren(
@@ -517,9 +539,11 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
         replayButtons(worst)) : h('p', { class: 'dim' }, 'Every bar landed.'),
       h('div', { class: 'row' },
         h('button', { onclick: () => restart() }, 'Again'),
-        h('button', { class: 'primary', onclick: () => done() }, 'Next')),
+        debriefBtn,
+        nextBtn),
     );
     resultBox.hidden = false;
+    aimRow.hidden = false;
     startBtn.hidden = true;
   };
 
@@ -530,6 +554,7 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
     field.clear();
     [...dots.children].forEach((d) => (d.className = ''));
     resultBox.hidden = true;
+    debriefBtn.hidden = true; nextBtn.hidden = false;
     begin();
   };
 
@@ -537,6 +562,12 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
     band.volume = app.settings.bandVolume;
     const start = band.start(changes, bpm);
     grid = metronomeGrid(start, bpm);
+    aimRow.hidden = true;
+    // Record the take with its context. If a take is already running (Play's Record), leave it alone.
+    if (!recorder.active && refId) {
+      recording = true;
+      void recorder.start({ kind: 'loop', refId, key: item.key, tempo: bpm, speedPct: item.speedPct, mode: 'click', aim: currentAim || undefined, gridAbs: start, loopBars: LOOP_BARS, settings: { latencyMs: app.settings.latencyMs, jitterFloorMs: app.settings.timing?.floorMs ?? 0, band: true } });
+    }
     startBtn.hidden = true;
     raf = requestAnimationFrame(frame);
     clearTimeout(endTimer);
@@ -546,11 +577,11 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
   resultBox.hidden = true;
 
   const el = h('div', { class: 'drill loop' },
-    h('section', { class: 'chordbox' }, strip, dots, status, startBtn, resultBox),
+    h('section', { class: 'chordbox' }, strip, dots, status, aimRow, startBtn, resultBox),
     h('section', { class: 'keys' }, piano.svg),
     h('section', { class: 'timing' }, field.el),
   );
-  return { el, stop: () => { offNote(); cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); } };
+  return { el, stop: () => { offNote(); cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); if (recording) { recording = false; void recorder.stop(); } } };
 }
 
 function goalText(goal: string, n: number, of: number): string {

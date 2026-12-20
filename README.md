@@ -4,7 +4,7 @@ A personal practice and composition coach that listens to a piano and synth rig 
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 4** (the new shell, the silent recorder, Diagnostics tests). Stage 5 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 5** (Teacher v1: every loop take is measured, diagnosed and debriefed on the phone). Stage 6 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -116,11 +116,50 @@ tests/       node --test
 | 27 | `navigator.storage.persist()` granted on the Pixels | You → Data | The export button; a reminder after a week |
 | 28 | A real take captured on the NV10S, closed by force, and replayed through Web Audio | You → Takes | Raw view and export |
 | 29 | 60 fps at 4× throttle on the Pixel 6: headless Chromium measured 51 fps (portrait) and 57 fps (landscape) while chords played, software-rendered; the phone itself is unmeasured | `?fps` | Grain off, fewer glows |
+| 30 | Hand split: one split point (settings, default middle C) assigns hands from a single MIDI channel; does it match how Alex actually plays, especially left-hand notes above the split? | `core/teacher/hands.ts` | Move the split in Settings; hands are only used for hand findings |
+| 31 | Do timing offsets read true on the phone? The grid start uses the Web Audio output latency plus the calibration offset; the loop's offsets are only as good as that and the jitter floor | Timing test, then `core/teacher/align.ts` | Calibrate again; findings under max(2 x floor, 15 ms) are never shown |
+| 32 | Thresholds that are guesses (flat velocity range 14, upbeat accent 8, drift 3 BPM, hand sync 30 ms, low-interval limits) | `core/teacher/thresholds.ts` | One file to tune after a week of real takes |
+| 33 | Does the debrief read right on the NV10S and the real pedal (CC64 switch or continuous)? | Debrief and `pedal.mode` | The raw view; send the take to Second Ears |
+| 34 | Does the TAKE block survive the share sheet and the `q=` link (size, newlines)? | Debrief → Send to Second Ears | Copy, then paste into the Project |
 | – | Kawai and Digitakt Program Changes both on ch 1 through the L6max | `app.ts` | Turn off the piano's Program Change transmit, or move the Digitakt's PC channel |
 
 The **Copy report** button on Diagnostics copies a plain-text summary (ports, clock, Program Changes, audio settings, battery) that answers most of these.
 
 ## Changelog
+
+### Stage 5 · Teacher v1 (20 Dec 2026)
+
+Built to Master Spec v5, Part C Stage 5 only. Stage 6 (tendencies, the intervention ledger, goals, the notebook, WEEK and NOTE blocks) has not been started.
+
+- **The engine** (`src/core/teacher/`, pure, no DOM): derived notes → hands → onset clusters placed on the band's grid → metrics → findings → diagnosis → debrief.
+  - **Metrics:** timing (offset by beat, hand and bar, drift, hesitation, swing ratio), pitch against the chord grid (strong-beat chord tones, near misses, bars with nothing on beat 1, guide tones landed on beat 1), dynamics (level, range, upbeat/downbeat evenness, legato), chords (spread, hand sync, register, low intervals, voice-leading and whether the 7th fell to the 3rd), pedal (share, mode, clean changes, blur, soft pedal).
+  - **Findings** carry `n`, an effect size, a confidence and evidence. The minimums are in one file (`thresholds.ts`): a timing offset needs 16 onsets and beats max(2 x the jitter floor, 15 ms); "only when X" needs 5 events in each group. Below the minimums the engine says nothing.
+  - **Contrast analysis** finds why: "the beat after a left-hand leap bigger than a 5th: 9 of 9, against 2 of 23 other beats", by hand, beat, chord change, chord quality.
+  - **Problem types:** knowledge, coordination, reading, attention, feel, and plateau ("Stop repeating. Change how you practise it"). Coordination and knowledge both plausible gives a 30-second probe take.
+  - **Priority** = severity x leverage x persistence x (0.5 + fixability). Leverage reads `core/graph.ts`; fixability is 0.5 until Stage 6 has a ledger.
+- **The debrief** (`take` page, from a loop's Debrief button, the Takes list, or the Play dock's Stop toast): headline with one number, the aim's result, Win, Fix (where, what, why), Try with a Start button, a bars strip (amber intensity plus a symbol per problem type, tap a bar to hear the take from there), Compare (last take, four weeks ago), at most one teacher question, More, Hear it back, Try again, Send to Second Ears, Done. Under 90 words before More; every sentence carries the id of the finding behind it; confidence sets the wording ("might be", "looks like", plain). No "always" or "never".
+- **Aim chips** (Time, Notes, Dynamics, Guide tones, No aim) before each loop. The debrief judges the aim first. Space is Stage 8 (it needs the improvisation metrics).
+- **Loops are recorded.** Starting the band in a loop starts a take with its context (chunk, key, tempo, aim, where the grid sits); it ends with the loop and is analysed once saved. A Play-dock recording that is already running is left alone. Free play has no reference, so the engine reports patterns only (touch, pedal, chord spread), never errors.
+- **Try** runs the same loop at the tempo the debrief chose (`#/play/loop/<chunk>/<key>/<tempo>/<speed%>`), as a two-minute run with the recorder on, so its take gets its own debrief and joins the history.
+- **Self-report.** The teacher's question is saved as Alex's words, labelled as such. After five "did it feel rushed?" answers the debrief shows how often the feel matched the numbers.
+- **TAKE block** (`SECOND-EAR-TAKE v1`, A9.1), at most 20,000 characters, trimmed by priority, shared with the packet header from Send to Second Ears. Documented in `docs/coach-formats.md`.
+- **Fixes.** Right-edge clipping on phones: the portrait Play dock (Click and More ran off the edge), the Set row on Today, and Library sub-pages that were wider than their padding. The segmented controls in Settings are now 56 px wide at least.
+- **Storage.** Analyses are kept in the `findings` store forever (the raw events may expire, the analysis does not). No migration was needed. Deleting a take deletes its analysis.
+
+**Tests (A12), 131 green, 42 new:** the synthetic take generator (`tests/helpers/takegen.ts`) injects rushing, lateness in bars 5 to 8, lateness only after left-hand leaps, lateness at chord changes, a wrong note in bar 6 in every take, flat velocity, pedal through changes, hands apart, rolled chords, no guide tones and tiredness, and each test asserts the engine finds exactly that, with the right scope, type and confidence. Also: silence (a clean take has no Fix and the Win carries a number; a take under the minimums makes no claim; offsets under max(2 x floor, 15 ms) are never reported), traceability, wording, each problem type, plateau against an improving habit, the probe, priority and persistence, the Try, the aim, compare, the question bank, the perception check, free play, the TAKE block, and a five-minute take analysed in under 75 ms (the budget is 300 ms at 4x, so 75 ms here). Ledger tests (A12.6) and PIECE validators (A12.7) belong to Stages 6 and 7.
+
+**Measured (headless Chromium):** the loop with the band, the recorder and chords at 4x CPU throttle held 58 fps (portrait, longest frame 50 ms) and 60 fps (landscape, longest frame 33 ms); Play held 59 fps. First-load JS is about 97 KB gzipped (budget 250 KB). No page errors in loop, debrief, Try, ask, bar tap, free-play debrief or the Stage 4 route checks. The loop-to-debrief path was driven with scripted MIDI in a browser; the engine's numbers on real playing are `[T]`.
+
+**Deviations and open points, for Alex to confirm:**
+- Only loops over a chunk have a reference (the chord grid). Build-it chord drills are single-chord checks that already score themselves, so they are not recorded; lesson loops are not recorded yet.
+- A Try runs the whole eight-bar loop at the new tempo; the exercise text names the bars to concentrate on, but the loop does not shrink to them.
+- A scoped timing finding needs 16 on-beat onsets, and a loop has at most 32, so the tightest bar run the engine can name is usually four bars. The lateness that happens only after one condition (a leap, a chord change, one hand) is found by its own check with 5 events in each group, so it does not have to be spread across 16.
+- The Space aim, improvisation metrics, restarts and anticipation (A4.2) are not built: they need a piece or Stage 8.
+- Hand findings use one split point, not the A8.5 heuristic, which arrives with pieces.
+- Leverage and priority use the existing material graph; the intervention ledger, tendencies, goals and the notebook are Stage 6, so the Debrief's `tendencies` and `tried` lists in the TAKE block are empty.
+- Amendment 1 is still not in the repository.
+
+Screens: `docs/stage5-portrait-*.png`, `docs/stage5-landscape-*.png` (loop result, debrief in three scroll positions, Try start). Recordings (10 s each): `docs/stage5-resolve-thread.mp4` (Resolve and the thread) and `docs/stage5-debrief.mp4` (a loop, then its debrief).
 
 ### Stage 4 · Shell, recorder, Diagnostics tests (20 Dec 2026)
 

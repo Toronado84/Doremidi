@@ -1,5 +1,4 @@
-// A take, opened (B6.3 in Stage 4 form): the facts, Hear it back, and the raw view.
-// No analysis and no debrief yet; those arrive with Stage 5. Nothing here is a judgement.
+// A take, opened (B6.3): the debrief, the facts, Hear it back, and the raw view.
 import { decode, hex, typeName, type Decoded } from '../core/capture/buffer.ts';
 import { deriveNotes } from '../core/teacher/notes.ts';
 import { noteText } from '../core/notes.ts';
@@ -10,6 +9,8 @@ import { h, toast } from '../ui/dom.ts';
 import { button, chip, emptyState } from '../ui/kit/controls.ts';
 import { confirmSheet } from '../ui/kit/sheet.ts';
 import { fmtDur, fmtWhen } from './takes.ts';
+import { loadDebriefInputs } from '../store/analysis.ts';
+import { debriefCard } from '../ui/debrief.ts';
 
 const RAW_LIMIT = 500;
 
@@ -18,6 +19,7 @@ export function mountTake(root: HTMLElement, id: string | null): () => void {
   root.append(page);
   let alive = true;
   let stopTimer = 0;
+  let redraw: (() => void) | null = null;
   void (async () => {
     const take = id ? await getTake(id) : null;
     if (!alive) return;
@@ -42,9 +44,14 @@ export function mountTake(root: HTMLElement, id: string | null): () => void {
       if (playing) { band.stop(); clearTimeout(stopTimer); playing = false; refresh(); return; }
       const ms = band.playTake(model.notes.map((n) => ({ note: n.pitch, at: n.tOn, dur: Math.max(60, n.tOffSounding - n.tOn), vel: n.onVel })), { rate });
       playing = true; refresh();
-      stopTimer = window.setTimeout(() => { playing = false; refresh(); }, ms + 300);
+      stopTimer = window.setTimeout(() => { playing = false; refresh(); redraw?.(); }, ms + 300);
     };
-    const hearBtn = button('Hear it back', { kind: 'primary', icon: 'hear', onclick: () => hear(1) });
+    const hearFrom = (ms: number) => {
+      band.stop(); clearTimeout(stopTimer);
+      const len = band.playTake(model.notes.map((n) => ({ note: n.pitch, at: n.tOn, dur: Math.max(60, n.tOffSounding - n.tOn), vel: n.onVel })), { rate: 1, from: ms });
+      playing = true; stopTimer = window.setTimeout(() => { playing = false; redraw?.(); }, len + 300);
+    };
+    const hearBtn = button('Hear it back', { kind: 'secondary', icon: 'hear', onclick: () => hear(1) });
     const halfBtn = button('Half speed', { kind: 'secondary', onclick: () => hear(0.5) });
     const refresh = () => {
       hearBtn.querySelector('span')!.textContent = playing ? 'Stop' : 'Hear it back';
@@ -69,12 +76,18 @@ export function mountTake(root: HTMLElement, id: string | null): () => void {
       filters, h('div', { class: 'rawlog', tabindex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, ['ms', 'hex', 'message', 'ch', 'data'].map((c) => h('th', {}, c)))), tbody)), more);
     raw.addEventListener('toggle', () => { if ((raw as HTMLDetailsElement).open && !tbody.childElementCount) drawRaw(); });
 
+    let debriefEl: HTMLElement | null = null;
+    const inputs = await loadDebriefInputs(take.id);
+    if (!alive) return;
+    if (inputs) { const v = debriefCard(take, inputs.analysis, inputs.history, { hearFrom, hear: (r) => hear(r), hearing: () => playing }); debriefEl = v.el; redraw = v.redraw; }
+    else if (!take.events.length) debriefEl = h('p', { class: 'hint' }, 'The raw events for this take have expired, and it was never analysed. The summary stays.');
+
     page.append(
       h('a', { class: 'back', href: '#/you/takes' }, '← Takes'),
-      h('header', {}, h('div', { class: 'eyebrow' }, take.kind === 'free' ? 'Free play' : take.kind), h('h1', {}, fmtWhen(take.startedAt))),
-      h('section', { class: 'card' }, facts),
-      h('div', { class: 'row' }, hearBtn, halfBtn),
-      h('p', { class: 'hint' }, 'No analysis yet. The teacher starts listening to takes in the next stage; until then every note is kept exactly as the piano sent it.'),
+      h('header', {}, h('div', { class: 'eyebrow' }, take.kind === 'free' ? 'Free play' : take.kind === 'loop' ? 'Loop' : take.kind), h('p', { class: 'hint take-when' }, fmtWhen(take.startedAt))),
+      ...(debriefEl ? [debriefEl] : []),
+      ...(debriefEl && inputs ? [] : [h('div', { class: 'row' }, hearBtn, halfBtn)]),
+      h('details', { class: 'card' }, h('summary', {}, h('span', { class: 'lbl' }, 'Take details')), facts),
       raw,
       h('div', { class: 'row' }, button('Delete this take', { kind: 'secondary', destructive: true, onclick: () => confirmSheet({
         title: 'Delete this take', line: 'This removes the take, its raw events and its summary from this phone. The note ledger keeps what it already counted.', confirmLabel: 'Delete', cancelLabel: 'Keep it', destructive: true,

@@ -14,6 +14,8 @@ export interface PlanItem {
   chunk?: string;
   /** False for items that never move a mastery box (Daily Play). */
   record?: boolean;
+  /** Share of the target tempo this loop is played at, when it is a slowed Try. */
+  speedPct?: number;
 }
 export interface Segment {
   kind: SegmentKind; minutes: number; items: PlanItem[];

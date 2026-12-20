@@ -7,6 +7,7 @@ import { setWakeLock } from './wakelock.ts';
 import { app } from '../app.ts';
 import { recoverOpenTakes, takeSink } from '../store/takes.ts';
 import { FLUSH_MS } from '../core/capture/recorder.ts';
+import { analyseAndStore } from '../store/analysis.ts';
 
 const rec = new Recorder(takeSink);
 const listeners = new Set<() => void>();
@@ -39,10 +40,14 @@ export const recorder = {
   onChange(fn: () => void): () => void { listeners.add(fn); return () => listeners.delete(fn); },
   marker: (kind: string, n?: number) => rec.marker(performance.now() - t0, kind, n),
 
-  async start(init: Partial<TakeInit> = {}): Promise<void> {
+  /** `gridAbs` is when bar 1 of the band's grid is heard (performance.now() domain); it becomes `grid.startMs`. */
+  async start(init: Partial<TakeInit> & { gridAbs?: number; loopBars?: number } = {}): Promise<void> {
     wire();
     if (rec.active) return;
     t0 = performance.now();
+    const { gridAbs, loopBars, ...rest } = init;
+    init = rest;
+    if (gridAbs !== undefined && init.tempo) init.grid = { startMs: gridAbs - t0, beatMs: 60000 / init.tempo, countInBars: 1, loopBars: loopBars ?? 8 };
     const s = app.settings;
     await rec.start({
       kind: 'free', tempo: s.fallbackTempo, mode: 'freetime', handSplit: s.handSplit,
@@ -64,6 +69,8 @@ export const recorder = {
     const t = await rec.stop(performance.now());
     if (!app.settings.standMode) void setWakeLock(false);
     notify();
+    // The teacher listens once the take is saved; a failure here never loses the take.
+    if (t) void analyseAndStore(t).catch(() => undefined);
     return t;
   },
 
