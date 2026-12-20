@@ -19,13 +19,16 @@ export const getScan = async (id: string): Promise<Scan | null> => ((await (awai
 export const latestScan = async (): Promise<Scan | null> => ((await (await db()).getAll('scans')) as Scan[]).sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
 
 /** The piece being checked: held in memory until Alex confirms. Nothing is saved before that. */
-let draft: { piece: Piece; scanId?: string } | null = null;
+let draft: { piece: Piece; scanId?: string; scanIds?: string[] } | null = null;
 export const setDraft = (d: typeof draft) => { draft = d; };
 export const getDraft = () => draft;
 /** The photo just taken, waiting for its reading to come back. */
-let pendingScan: string | null = null;
-export const setPendingScan = (id: string | null) => { pendingScan = id; };
-export const getPendingScan = () => pendingScan;
+let pendingScans: string[] = [];
+export const setPendingScan = (id: string | null) => { pendingScans = id ? [id] : []; };
+/** Several photos of one piece, in page order. */
+export const addPendingScan = (id: string) => { pendingScans = [...pendingScans, id]; };
+export const getPendingScans = () => pendingScans;
+export const getPendingScan = () => pendingScans[0] ?? null;
 
 /** One boss tune at a time. Pass null to clear it. */
 export async function setBoss(id: string | null): Promise<void> {

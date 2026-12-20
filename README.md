@@ -423,3 +423,9 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - A chosen section plays once as numbered, without the roadmap's repeats. Playing is through the phone speaker only; nothing is sent to MIDI out.
 - `[T]` 49: Keep time judges each key press against the click's heard time with a 200 ms window and does not yet correct for the piano's own latency. If it reads "early" or "late" for every piece, that is the latency, not you.
 - `[T]` 50: Reading notes from a photo is still done by Claude through the PIECE hand-off. The app does not read photos itself.
+
+### Several pages of one piece
+- The scan screen takes pages one after another ("Add another page"), shows them as numbered thumbnails, and sends them all in one go. The request asks Claude for one PIECE block with the bars numbered continuously across the pages.
+- The check screen keeps every page one tap away (Page 1, Page 2, ...) so you can compare any bar with its photo.
+- The photos stay on the phone, as before; they are only shared when you tap a send route.
+- The app does not turn photos into MusicXML itself. Claude reads them into the PIECE block (the app's own, checkable format); MusicXML files from other apps still import directly.

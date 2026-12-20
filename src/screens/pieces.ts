@@ -8,7 +8,7 @@ import { KEYS } from '../core/theory.ts';
 import { barsToCheck, checkAll, type Piece } from '../core/piece.ts';
 import { pieceFromMusicXml, xmlTextOf } from '../core/musicxml.ts';
 import { band } from '../io/band.ts';
-import { deletePiece, getDraft, getPiece, getScan, getPendingScan, latestScan, listPieces, savePiece, saveScan, setBoss, setDraft, setPendingScan, type Scan } from '../store/pieces.ts';
+import { addPendingScan, deletePiece, getDraft, getPiece, getScan, getPendingScan, getPendingScans, latestScan, listPieces, savePiece, saveScan, setBoss, setDraft, setPendingScan, type Scan } from '../store/pieces.ts';
 import { h, toast } from '../ui/dom.ts';
 import { pinchView, type View } from '../ui/pinchview.ts';
 import { openImporter } from '../ui/importer.ts';
@@ -97,6 +97,8 @@ export function mountScan(root: HTMLElement): () => void {
   let aspect: 'page' | 'wide' | 'whole' = 'page';
   let full: HTMLCanvasElement | null = null;
   let view: View = { z: 1, tx: 0, ty: 0 };
+  const pages: Scan[] = [];
+  setPendingScan(null);
   const ratio = () => (aspect === 'page' ? 3 / 4 : aspect === 'wide' ? 4 / 3 : full ? full.width / full.height : 3 / 4);
   const vsize = () => { const w = frame.clientWidth || 320; return { w, h: Math.round(w / ratio()) }; };
   const fit = () => { const v = vsize(); return full ? Math.min(v.w / full.width, v.h / full.height) : 1; };
@@ -137,9 +139,23 @@ export function mountScan(root: HTMLElement): () => void {
     const vs = vsize();
     render(out, Math.min(1 / (fit() * view.z), MAX_SIDE / Math.max(vs.w, vs.h)));
     const s: Scan = { id, createdAt: Date.now(), image: out.toDataURL('image/jpeg', 0.82), width: out.width, height: out.height };
-    await saveScan(s); setPendingScan(id);
-    sendSheet(s);
+    await saveScan(s); addPendingScan(id); pages.push(s);
+    // Ready for the next page: clear the frame, keep the pages already taken.
+    img = null; full = null; body.hidden = true; use.disabled = true;
+    paintPages();
+    toast(`Page ${pages.length} added`);
   } });
+  const pagesBox = h('div', { class: 'stack' });
+  const paintPages = () => {
+    pagesBox.replaceChildren(...(pages.length ? [
+      h('p', { class: 'lbl' }, `${pages.length} ${pages.length === 1 ? 'page' : 'pages'} ready, in this order`),
+      h('div', { class: 'thumbs' }, pages.map((pg, i) => h('figure', { class: 'thumb' }, h('img', { src: pg.image, alt: `Page ${i + 1}` }), h('figcaption', {}, String(i + 1))))),
+      button(pages.length === 1 ? 'Send this page' : `Send all ${pages.length} pages`, { kind: 'primary', onclick: () => sendSheet(pages) }),
+      button('Start again', { kind: 'quiet', onclick: () => { pages.length = 0; setPendingScan(null); paintPages(); } }),
+    ] : []));
+    addBtn.textContent = pages.length ? 'Add another page' : 'From the gallery';
+  };
+  const addBtn = button('From the gallery', { kind: 'secondary', onclick: () => pick(false) });
   const pick = (capture: boolean) => {
     const f = h('input', { type: 'file', accept: 'image/*', ...(capture ? { capture: 'environment' } : {}), hidden: true }) as HTMLInputElement;
     f.addEventListener('change', () => {
@@ -157,36 +173,39 @@ export function mountScan(root: HTMLElement): () => void {
     h('div', { class: 'row' }, button('Rotate', { kind: 'secondary', onclick: () => { rot = (rot + 1) % 4; rebuild(); } }), button('Reset', { kind: 'secondary', onclick: () => { centre(); draw(); } })), use);
   root.append(h('div', { class: 'page' }, h('a', { class: 'back', href: '#/library/pieces' }, '← Pieces'),
     h('header', {}, h('div', { class: 'eyebrow' }, 'Scan'), h('h1', {}, 'Photograph the page')),
-    h('p', { class: 'hint' }, 'Flat, in good light, the whole page. Printed lead sheets read well; handwriting, shadows and dense piano scores will have mistakes, and the next step lets you check every one.'),
-    h('div', { class: 'row' }, button('Take a photo', { kind: 'primary', onclick: () => pick(true) }), button('From the gallery', { kind: 'secondary', onclick: () => pick(false) })), body));
+    h('p', { class: 'hint' }, 'Flat, in good light, the whole page. For a piece of several pages, photograph them one after another, in order, and send them together. Printed lead sheets read well; handwriting, shadows and dense piano scores will have mistakes, and the next step lets you check every one.'),
+    h('div', { class: 'row' }, button('Take a photo', { kind: 'primary', onclick: () => pick(true) }), addBtn), pagesBox, body));
+  paintPages();
   return () => { unpinch(); };
 }
 
-const REQUEST = `SECOND EAR PACKET v1 · photo
-Please read this page of music as my jazz teacher and reply with one SECOND-EAR-PIECE v1 block.
+const requestFor = (n: number) => `SECOND EAR PACKET v1 · photo
+Please read ${n > 1 ? `these ${n} pages, which are one piece in page order,` : 'this page'} of music as my jazz teacher and reply with one SECOND-EAR-PIECE v1 block.${n > 1 ? `
+- Number the bars continuously across the pages: page 2 carries on from the last bar of page 1. Give me the whole piece in the one block.` : ''}
 - Mark every bar you are not sure of conf "check". Never mark a guess "sure".
 - Chords and bar layout matter most. Melody notes only for a lead sheet or score I have in front of me.
 - Tell me, in a line, anything you could not read.
-The photo is attached.`;
+The photo${n > 1 ? 's are' : ' is'} attached.`;
 
-function sendSheet(scan: Scan) {
-  const blob = () => fetch(scan.image).then((r) => r.blob());
+function sendSheet(scans: Scan[]) {
+  const REQUEST = requestFor(scans.length);
+  const files = () => Promise.all(scans.map(async (sc, i) => new File([await (await fetch(sc.image)).blob()], `page-${i + 1}.jpg`, { type: 'image/jpeg' })));
   const sheet = openSheet({ title: 'Send to Second Ears', eyebrow: 'Only when you tap', body: [
-    h('p', {}, 'This sends the photo and a short request. Nothing is sent until you choose a route.'),
+    h('p', {}, `This sends ${scans.length > 1 ? `the ${scans.length} photos` : 'the photo'} and a short request. Nothing is sent until you choose a route.`),
     h('pre', { class: 'request-card' }, REQUEST),
     h('div', { class: 'stack' },
-      button('Share the photo and request', { kind: 'primary', onclick: async () => {
+      button(scans.length > 1 ? 'Share the photos and request' : 'Share the photo and request', { kind: 'primary', onclick: async () => {
         try {
-          const file = new File([await blob()], 'page.jpg', { type: 'image/jpeg' });
-          if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: REQUEST }); return; }
-          toast('This phone cannot share a photo. Use Open Second Ears, then attach it.');
+          const fs = await files();
+          if (navigator.canShare?.({ files: fs })) { await navigator.share({ files: fs, text: REQUEST }); return; }
+          toast('This phone cannot share photos. Use Open Second Ears, then attach them.');
         } catch (e) { if ((e as Error).name !== 'AbortError') toast('Could not share. Try Copy.'); }
       } }),
       button('Open Second Ears', { kind: 'secondary', onclick: async () => {
         try { await navigator.clipboard.writeText(REQUEST); } catch { /* the link carries it */ }
         const w = window.open(claudeLink(REQUEST, app.settings.coachProjectId), '_blank');
         if (w) w.opener = null;
-        toast('Opened. Attach the photo there.');
+        toast(scans.length > 1 ? 'Opened. Attach the photos there, in order.' : 'Opened. Attach the photo there.');
       } }),
       button('Copy the request', { kind: 'secondary', onclick: async () => { try { await navigator.clipboard.writeText(REQUEST); toast('Copied'); } catch { toast('Could not copy'); } } }),
       button('I have the reply', { kind: 'quiet', onclick: () => { sheet.close(); setTimeout(() => openImporter(''), 400); } }))] });
@@ -208,8 +227,14 @@ export function mountVerify(root: HTMLElement): () => void {
     h('header', {}, h('div', { class: 'eyebrow' }, 'Check the reading'), h('h1', {}, piece.title)), banner, photo, strip, panel));
   let alive = true;
   const scanId = d.scanId ?? (piece.source === 'photo' ? getPendingScan() : null);
-  void (scanId ? getScan(scanId) : piece.source === 'photo' ? latestScan() : Promise.resolve(null)).then((s) => {
-    if (!alive || !s) return;
+  const ids = d.scanIds?.length ? d.scanIds : getPendingScans();
+  void (async () => {
+    const many = (await Promise.all((piece.source === 'photo' ? ids : []).map((i) => getScan(i)))).filter((x): x is Scan => !!x);
+    return many.length ? many : [await (scanId ? getScan(scanId) : piece.source === 'photo' ? latestScan() : Promise.resolve(null))].filter((x): x is Scan => !!x);
+  })().then((list) => {
+    if (!alive || !list.length) return;
+    let pageNo = 0;
+    const s = list[0];
     piece.scanId = s.id;
     const im = h('img', { src: s.image, alt: 'Your photo of the page', draggable: 'false' }) as HTMLImageElement;
     const vp = h('div', { class: 'verify-scroll' }, im);
@@ -217,7 +242,9 @@ export function mountVerify(root: HTMLElement): () => void {
     const apply = () => { im.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.z})`; };
     vp.style.aspectRatio = '4 / 3'; vp.style.maxHeight = '38vh';
     unpinchPhoto = pinchView(vp, () => v, (n) => { v = n; apply(); }, { min: 1, max: 8 });
-    photo.replaceChildren(vp, h('p', { class: 'hint' }, 'Pinch to zoom, drag to move, double-tap to zoom in.'));
+    const tabs = list.length > 1 ? segmented(list.map((_, i) => ({ value: String(i), label: `Page ${i + 1}` })), '0', (val) => { pageNo = Number(val); im.src = list[pageNo].image; v = { z: 1, tx: 0, ty: 0 }; apply(); }, 'Page of the photo') : '';
+    void pageNo;
+    photo.replaceChildren(...(list.length > 1 ? [tabs] : []), vp, h('p', { class: 'hint' }, 'Pinch to zoom, drag to move, double-tap to zoom in.'));
   });
 
   let previewing = false, previewTimer = 0;

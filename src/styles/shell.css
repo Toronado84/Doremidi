@@ -351,3 +351,9 @@ html[data-layout='compact-landscape'] .hear-options { grid-template-columns: rep
 .strip .st-part, .strip .st-part * { fill: #A9B8B5; stroke: #A9B8B5; }
 .strip .st-miss, .strip .st-miss * { fill: #6F8481; stroke: #6F8481; }
 .strip .st-now, .strip .st-now * { fill: #F5A524; stroke: #F5A524; }
+
+/* Several pages of one piece */
+.thumbs { display: flex; gap: var(--s-2); overflow-x: auto; }
+.thumb { margin: 0; flex: 0 0 auto; width: 84px; }
+.thumb img { width: 100%; height: 112px; object-fit: cover; border: 1px solid var(--hairline); border-radius: 8px; display: block; }
+.thumb figcaption { font-family: var(--font-mono); font-size: var(--t12); color: var(--mute); text-align: center; padding-top: 2px; }

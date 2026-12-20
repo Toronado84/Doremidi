@@ -63,6 +63,8 @@ Notes: scientific pitch with sharps or flats (Bb4, F#3), then / and the length i
 (1, .5, 1/3, 2). r is a rest. A chord in one hand: [C4 E4 G4]/2. A tie: ~ before the next note.
 Each hand's lengths must add up to the bar. Chord symbols as in the other blocks (Cmaj7, Dm7, G7b9).
 Mark every bar you are not sure of conf "check". Never mark a guess "sure". Tell Alex what you could not read.
+When Alex sends several photos, they are the pages of one piece in order. Give one block for the whole piece and
+number the bars continuously from page to page.
 Chord charts have no rh or lh. Chords and the layout of the bars are what he needs, never the melody of a
 tune he does not have in front of him.
 

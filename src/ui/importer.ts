@@ -12,7 +12,7 @@ import { band } from '../io/band.ts';
 import { layerNotes } from '../core/layers.ts';
 import { button } from './kit/controls.ts';
 import { barsToCheck } from '../core/piece.ts';
-import { getPendingScan, setDraft } from '../store/pieces.ts';
+import { getPendingScan, getPendingScans, setDraft } from '../store/pieces.ts';
 import { addClaudeNote } from '../store/student.ts';
 import { h, toast } from './dom.ts';
 import { overlays } from '../shell/overlays.ts';
@@ -131,7 +131,7 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
         return h('section', { class: 'card' }, h('span', { class: 'lbl' }, `Piece · ${pc.kind} · ${pc.key} · ${pc.time}`), h('h2', {}, pc.title),
           h('p', { class: 'dim' }, `${pc.bars.length} bars, ${todo.length} to check. Nothing is saved until you have checked it and tap Save piece.`),
           button('Hear it', { kind: 'secondary', onclick: () => { const n = layerNotes(pc, 'together', pc.tempo); if (n.length) band.playTake(n); else toast('Nothing to play.'); } }),
-          apply('Check the reading', async () => { setDraft({ piece: pc, scanId: getPendingScan() ?? undefined }); return '#/library/pieces/verify'; }));
+          apply('Check the reading', async () => { setDraft({ piece: pc, scanId: getPendingScan() ?? undefined, scanIds: getPendingScans() }); return '#/library/pieces/verify'; }));
       }
       case 'NOTE': {
         const n = p.data;
