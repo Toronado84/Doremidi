@@ -4,7 +4,7 @@ A personal practice and composition coach that listens to a piano and synth rig 
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 8** (Improvisation and voicing: keep the form, the ladder, the fading chart, ear and voicing decks). Stage 9 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 8 plus Play-along and multi-page scanning, both added at Alex's request.** Master Spec Stage 9 (Phrase Lab) has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -415,7 +415,7 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - The playing bar is outlined on the staff and scrolled into view as the piece plays (also during Keep the form).
 - A chords-only piece says so on the Staff view instead of drawing empty staves.
 
-### Stage 9: Play-along
+### Play-along (added at Alex's request, outside the numbered stages)
 - **Choose a section by tapping.** In the piece player, tap a bar on the staff (or the chart) and then the last bar. The From/To sliders are gone. "Whole piece" resets it.
 - **Play along** opens a scrolling staff: the notes of the chosen bars (right hand, left hand or both, on treble and bass staves) travel past a fixed now-line at the piece's tempo, with the current bar tinted.
 - Three modes: **Watch** (the app plays it and the notes light as they sound), **Keep time** (a one-bar count-in and a click, then you play and each note lights when you hit it close to where it is written), **Wait for me** (the staff holds on the next note until you play it, with no clock).
