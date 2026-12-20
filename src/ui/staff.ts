@@ -190,3 +190,86 @@ export async function drawStrip(host: HTMLElement, p: Piece, from: number, to: n
 }
 
 const timeBeats = (p: Piece, b: Piece['bars'][number]) => lengthOf(p, b);
+
+// ---------- the whole score (Part A) ----------
+
+export interface ScoreDraw {
+  scale: number;
+  perLine: number;
+  width: number;
+  height: number;
+  /** Each bar's box in CSS px, inside the drawn score. */
+  rects: Map<number, { x: number; y: number; w: number; h: number }>;
+}
+
+/** The whole piece as systems of 1 to 4 bars: treble and bass together when any bar has a left hand. */
+export async function drawScore(host: HTMLElement, p: Piece, o: { scale: number; width: number }): Promise<ScoreDraw> {
+  const VF = await import('vexflow');
+  host.replaceChildren();
+  const S = o.scale;
+  const flats = FLAT_KEYS.includes(p.key);
+  const hasLh = p.bars.some((b) => b.lh.trim() !== '');
+  const lw = o.width / S, EXTRA = 64, MIN = 96;
+  const perLine = Math.max(1, Math.min(4, Math.floor((lw - 16 - EXTRA) / MIN)));
+  const unit = (lw - 16 - EXTRA) / perLine;
+  const TOP = 40, GAP = 100, SYS = hasLh ? 270 : 150;
+  const lines = Math.ceil(p.bars.length / perLine);
+  const renderer = new VF.Renderer(host as HTMLDivElement, VF.Renderer.Backends.SVG);
+  const H = lines * SYS + 20;
+  renderer.resize(Math.ceil(o.width), Math.ceil(H * S));
+  const ctx = renderer.getContext();
+  ctx.scale(S, S);
+  const ink = { fillStyle: '#EEF3F1', strokeStyle: '#EEF3F1' };
+  const rects: ScoreDraw['rects'] = new Map();
+  p.bars.forEach((bar, i) => {
+    const line = Math.floor(i / perLine), col = i % perLine;
+    const w = unit + (col === 0 ? EXTRA : 0);
+    const x = col === 0 ? 8 : 8 + EXTRA + unit * col;
+    const yT = line * SYS + TOP, yB = yT + GAP;
+    rects.set(bar.n, { x: x * S, y: (yT - 34) * S, w: w * S, h: ((hasLh ? yB + 80 : yT + 80) - (yT - 34)) * S });
+    const barTime = timeOf(p, bar);
+    const [num, den] = barTime.split('/').map(Number);
+    ctx.setFont('JetBrains Mono, monospace', 11, 'normal'); ctx.setFillStyle('#6F8481');
+    ctx.fillText(String(bar.n), x + 3, yT - 22);
+    ctx.setFont('Space Grotesk, sans-serif', 11, 'normal'); ctx.setFillStyle('#A9B8B5');
+    const k = Math.max(1, bar.chords.length);
+    bar.chords.forEach((c, ci) => ctx.fillText(c, x + (col === 0 ? EXTRA : 8) + ci * Math.floor((w - (col === 0 ? EXTRA : 8) - 6) / k), yT - 8));
+    ctx.setFillStyle('#EEF3F1');
+    const staves: [string, number, string][] = [['treble', yT, bar.rh]];
+    if (hasLh) staves.push(['bass', yB, bar.lh]);
+    const drawn = staves.map(([clef, y, src]) => {
+      const stave = new VF.Stave(x, y, w);
+      if (col === 0) { stave.addClef(clef); stave.addKeySignature(p.key); }
+      if (i === 0 || barTime !== timeOf(p, p.bars[i - 1])) stave.addTimeSignature(barTime);
+      stave.setContext(ctx).draw();
+      let parsed: PNote[] = [];
+      try { parsed = parseHand(src); } catch { /* the verify screen shows why */ }
+      if (parsed.length) {
+        const vn = parsed.map((hn) => {
+          const [, dur] = nearest(hn.beats);
+          if (hn.rest) { const r = new VF.StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${dur.replace('d', '')}r`, clef, ...(dur.endsWith('d') ? { dots: 1 } : {}) }); r.setStyle(ink); return r; }
+          const ks = hn.pitches.map((m) => keyName(m, flats));
+          const sn = new VF.StaveNote({ keys: ks.map((q) => q.key), duration: dur.replace('d', ''), clef, ...(dur.endsWith('d') ? { dots: 1 } : {}) });
+          ks.forEach((q, idx) => { if (q.acc) sn.addModifier(new VF.Accidental(q.acc), idx); });
+          if (dur.endsWith('d')) VF.Dot.buildAndAttach([sn], { all: true });
+          sn.setStyle(ink);
+          return sn;
+        });
+        const voice = new VF.Voice({ numBeats: num, beatValue: den }).setMode(VF.Voice.Mode.SOFT);
+        voice.addTickables(vn);
+        const beams = VF.Beam.generateBeams(vn as never);
+        new VF.Formatter().joinVoices([voice]).formatToStave([voice], stave);
+        voice.draw(ctx, stave);
+        beams.forEach((bm) => { bm.setStyle(ink); bm.setContext(ctx).draw(); });
+      }
+      return stave;
+    });
+    if (hasLh) {
+      const [a, b] = drawn;
+      if (col === 0) new VF.StaveConnector(a, b).setType(VF.StaveConnector.type.BRACE).setContext(ctx).draw();
+      new VF.StaveConnector(a, b).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
+      new VF.StaveConnector(a, b).setType(VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
+    }
+  });
+  return { scale: S, perLine, width: o.width, height: H * S, rects };
+}

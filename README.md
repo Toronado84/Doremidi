@@ -429,3 +429,13 @@ Screens: `docs/stage4-portrait-*.png`, `docs/stage4-landscape-*.png`. Recording 
 - The check screen keeps every page one tap away (Page 1, Page 2, ...) so you can compare any bar with its photo.
 - The photos stay on the phone, as before; they are only shared when you tap a send route.
 - The app does not turn photos into MusicXML itself. Claude reads them into the PIECE block (the app's own, checkable format); MusicXML files from other apps still import directly.
+
+### Scan strips brief, Part A: the scrolling score
+- **One scrolling score.** The Staff view draws the whole piece in systems of 2 to 4 bars (1 when zoomed in far), treble and bass together when any bar has a left hand, with bar numbers and small chords above. Landscape fits more bars to a line. The playing bar is still outlined and scrolled into view.
+- **Drag to select.** Touch a bar to choose it, drag across bars to choose a range (either direction), or drag the two handles to move either end. Handles can cross. Choosing never changes the piece. Vertical drags still scroll the page; horizontal drags select.
+- **Selection bar.** It sits at the bottom with "Bars 5 to 8", Play along, Hear it, Clear, and an Options row for Hands (both, right, left), Speed (50, 70, 85, 100) and Loop. The two-tap flow and the sliders are gone from the Staff view; the chart and numbers views keep a two-tap range.
+- **Remembered.** The selection, hands, speed and loop are kept on the piece until Clear.
+- **Bar flags.** Bars still marked "check" and not yet verified show a small amber dot. The dot is the one amber thing on the screen, so Keep the form is not amber while any show.
+- **Zoom.** Pinch, or the A− and A+ buttons. The scroll position is kept when zooming and when the selection bar opens.
+- `[T]` 51: two-finger pinch on a phone, where the browser may claim the vertical part of the gesture. Simulated pointer events pass; A− and A+ are the fallback.
+- `[T]` 52: dragging a handle to a bar on another line relies on edge auto-scroll; on a very long score it may need a second drag.

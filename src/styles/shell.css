@@ -357,3 +357,22 @@ html[data-layout='compact-landscape'] .hear-options { grid-template-columns: rep
 .thumb { margin: 0; flex: 0 0 auto; width: 84px; }
 .thumb img { width: 100%; height: 112px; object-fit: cover; border: 1px solid var(--hairline); border-radius: 8px; display: block; }
 .thumb figcaption { font-family: var(--font-mono); font-size: var(--t12); color: var(--mute); text-align: center; padding-top: 2px; }
+
+/* Part A: the whole score, drag selection and the selection bar */
+.staff-wrap { display: grid; gap: var(--s-2); }
+.zoomrow { align-items: center; }
+.score-host { position: relative; background: var(--s1); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow: hidden; min-height: 160px; }
+.score-host.drawing { opacity: 0.6; }
+.score-inner { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; transform-origin: 0 0; }
+.score-svg svg { display: block; max-width: none; }
+.score-inner .scur { cursor: pointer; border-radius: 6px; }
+.score-inner .scur.sel { background: rgba(43, 196, 180, 0.16); border-color: rgba(43, 196, 180, 0.45); }
+.sflag { position: absolute; top: 4px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); }
+.shandle { position: absolute; width: 0; pointer-events: none; z-index: 3; }
+.shandle::before { content: ''; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: var(--teal); border-radius: 2px; }
+.shandle .knob { position: absolute; left: -28px; top: calc(50% - 28px); width: 56px; height: 56px; pointer-events: auto; touch-action: none; display: grid; place-items: center; }
+.shandle .knob::after { content: ''; width: 20px; height: 20px; border-radius: 50%; background: var(--teal-bright, #7FF0E1); border: 3px solid var(--ink, #0B1114); }
+.selbar { position: sticky; bottom: var(--s-3); z-index: 6; display: grid; gap: var(--s-2); padding: var(--s-3); background: var(--s2); border: 1px solid var(--teal); border-radius: var(--r-card); box-shadow: var(--hi); }
+.selbar[hidden] { display: none; }
+.sel-title { font-family: var(--font-display); font-size: var(--t17); color: var(--paper); }
+.staff-wrap[hidden] { display: none; }

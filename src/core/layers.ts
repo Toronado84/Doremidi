@@ -65,6 +65,16 @@ export function layerNotes(p: Piece, layer: Layer, bpm: number, range?: [number,
   return out.sort((a, b) => a.at - b.at);
 }
 
+/** Only the left hand as written, over a range of bars. */
+export function lhNotes(p: Piece, bpm: number, range?: [number, number]): TimedNote[] {
+  const beatMs = 60000 / bpm;
+  const order = playBars(p).filter((b) => !range || (b >= range[0] && b <= range[1]));
+  const starts = barStartsMs(p, order, bpm);
+  const out: TimedNote[] = [];
+  order.forEach((n, i) => { const lh = safeHand(p.bars[n - 1].lh); if (lh) pushHand(out, lh, starts[i], beatMs, 62); });
+  return out.sort((a, b) => a.at - b.at);
+}
+
 const safeHand = (s: string) => { try { const h = parseHand(s); return h.length ? h : null; } catch { return null; } };
 
 function pushHand(out: TimedNote[], notes: ReturnType<typeof parseHand>, t0: number, beatMs: number, vel: number) {

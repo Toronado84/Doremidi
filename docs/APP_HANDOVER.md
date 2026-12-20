@@ -35,8 +35,8 @@ Hash router, four bottom destinations plus a drawer.
 Takes open at `#/take/<id>` with the teacher's debrief.
 
 ### The piece player
-- **Views:** Chart, Numbers, Staff. A piece with notes opens on **Staff**: one bar per line, chords small and grey above, the playing bar outlined and scrolled into view.
-- **Choosing a section:** tap a bar, then tap the last bar. "Whole piece" resets it.
+- **Views:** Chart, Numbers, Staff. A piece with notes opens on **Staff**: the whole piece as a scrolling score of 2 to 4 bars a line, treble and bass together, chords small above, the playing bar outlined and scrolled into view. Pinch (or A− and A+) zooms.
+- **Choosing a section:** touch a bar, drag across bars, or drag the two handles. A selection bar at the bottom offers Play along, Hear it, Clear and Options (hands, speed, loop). The choice is remembered per piece until cleared. Bars Claude was unsure of carry a small amber dot.
 - **Layers:** Bones, Shells, Voicings, Melody, Together. Speeds 50, 70, 85 and 100 per cent, a loop, and a chart fade (hide chords progressively).
 - **Buttons:** Play along, Hear it (the app plays it), Record a take, **Keep the form** (the band plays four choruses while Alex improvises; the take goes to the improv debrief).
 - **Ladder:** eight rungs (hear, bones, shells, voicings, melody, together, fade, improv) and a boss tune.

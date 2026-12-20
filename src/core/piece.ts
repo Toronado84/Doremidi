@@ -45,6 +45,8 @@ export interface Piece {
   lastPlayed?: number;
   /** Alex's boss tune: the one he is taking all eight rungs on (Stage 8). */
   boss?: boolean;
+  /** The bars he last chose to practise, with the hand, speed and loop. Kept until he clears it. */
+  selection?: { from: number; to: number; hand: 'rh' | 'lh' | 'both'; speed: number; loop: boolean };
 }
 
 export class PieceError extends Error {}
