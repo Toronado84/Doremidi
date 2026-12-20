@@ -46,6 +46,12 @@ SECOND-EAR-PIECE v1
          {"n":2,"chords":["Dm7","G7"],"rh":"r/1 D5/1 F5/1 G5/1","lh":"","conf":"check"}],
  "endings":{"1":[8],"2":[9]},"notes":"optional, 140 characters"}
 Bars are numbered 1, 2, 3… once each, in order, at most 64 in a block.
+A bar may carry its own "time" when the meter changes for that bar only; it overrides the piece's
+"time" for that bar and nothing else, and every other bar keeps the piece's. Leave it out when the
+bar is in the piece's meter. Example, a 2/4 bar in a 4/4 tune (its hands add up to 2 beats):
+ {"n":4,"time":"2/4","chords":["G7"],"rh":"D5/1 B4/1","lh":"","conf":"sure"}
+It must look like 4/4, 3/4, 2/4 or 6/8. The band plays whole beats per bar (a 7/8 bar rounds to 4).
+Chord symbols may carry a slash bass (Dm7/C, Fmaj7/A, E7/B); the band then plays that bass note.
 Notes: scientific pitch with sharps or flats (Bb4, F#3), then / and the length in beats
 (1, .5, 1/3, 2). r is a rest. A chord in one hand: [C4 E4 G4]/2. A tie: ~ before the next note.
 Each hand's lengths must add up to the bar. Chord symbols as in the other blocks (Cmaj7, Dm7, G7b9).
@@ -95,6 +101,13 @@ It cannot hear tone, touch, fingering or tension; selfReport is Alex's own words
 Types: knowledge, coordination, reading, attention, feel. conf: low, medium, high.
 Answer a TAKE in this order: what the numbers say, the most likely cause, one exercise,
 one question back. Reply with a REPLY block. Never praise what was not measured.
+
+## Ask packet (free play, from the Ask button)
+SECOND EAR PACKET v1 · ask · …  then a Context line, the chords and right-hand notes in order.
+If the Context line ends "Following piece: <title>", Alex was playing along with that piece and each
+chord or right-hand note may carry "bar N": the app's best guess at the bar of the piece it belongs
+to, from what was played alone (no clock). An event with no "bar N" could not be placed: do not
+guess one for it. With no "Following piece" there is no piece and nothing is tagged.
 
 ## IDs
 Skills: u1.qualities, u1.iivi, u1.guide, u1.landing, u1.landing2, u2.shells, u2.rhtones, u2.gtline.

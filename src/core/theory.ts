@@ -21,7 +21,17 @@ const SHAPE: Record<Quality, { iv: [number, number, number, number]; names: [str
   m7b5: { iv: [0, 3, 6, 10], names: ['1', '♭3', '♭5', '♭7'], sym: 'ø7', word: 'half-diminished' },
 };
 
-export interface ChordSpec { root: number; quality: Quality }
+/** `bass` is the pitch class after a slash (Dm/C has bass 0). Absent when there is no slash, or it is the root. */
+export interface ChordSpec { root: number; quality: Quality; bass?: number }
+
+/**
+ * The bass notes the band plays under a chord on beats 1 and 3 (pitch classes). With a slash bass
+ * both are that note; without one it is the root, then the fifth (or the root again in a half bar).
+ */
+export function bassPcs(c: ChordSpec, half = false): { beat1: number; beat3: number } {
+  const beat1 = c.bass ?? c.root;
+  return { beat1, beat3: half || c.bass !== undefined ? beat1 : (c.root + 7) % 12 };
+}
 export type Degree = 'root' | 'third' | 'fifth' | 'seventh';
 const DEG_INDEX: Record<Degree, number> = { root: 0, third: 1, fifth: 2, seventh: 3 };
 

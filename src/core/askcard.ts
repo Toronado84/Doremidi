@@ -2,7 +2,9 @@
 // Contract: docs/COACH_PROJECT.md. Pure, no DOM.
 import { stats, touch } from './analysis.ts';
 import type { ChordEvent, EarEvent, LineEvent, Take } from './ear.ts';
+import { followBars } from './follow.ts';
 import { noteText, type NoteNameOptions } from './notes.ts';
+import type { Piece } from './piece.ts';
 import { fmtOffset, summarise, TIMING_THRESHOLD_MS } from './timing.ts';
 
 export const CARD_LIMIT = 9500; // the q= link is cut near 14,000; stay well under 10,000
@@ -18,16 +20,20 @@ export interface AskContext {
   naming: NoteNameOptions;
   /** This week's Set, one line (Amendment 3: every Ask packet carries it). */
   set?: string | null;
+  /** The piece the player is playing along with, if any: events are tagged with the bar they most likely belong to. */
+  following?: Pick<Piece, 'title' | 'bars' | 'sections' | 'roadmap'> | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-function where(e: EarEvent): string {
-  return e.place ? `bar ${e.place.bar} beat ${e.place.beat}${e.place.sub ? `.${e.place.sub + 1}` : ''} ${fmtOffset(e.place.offsetMs).toLowerCase()}` : 'no grid';
+function where(e: EarEvent, pieceBar: number | null = null): string {
+  const grid = e.place ? `bar ${e.place.bar} beat ${e.place.beat}${e.place.sub ? `.${e.place.sub + 1}` : ''} ${fmtOffset(e.place.offsetMs).toLowerCase()}` : null;
+  if (pieceBar === null) return grid ?? 'no grid';
+  return grid ? `${grid} · piece bar ${pieceBar}` : `bar ${pieceBar}`;
 }
 
-function chordLine(e: ChordEvent, i: number, o: NoteNameOptions): string {
+function chordLine(e: ChordEvent, i: number, o: NoteNameOptions, pieceBar: number | null = null): string {
   const notes = e.notes.map((n) => noteText(n, o)).join(' ');
   const name = e.chord ? e.chord.symbol : e.dyad ?? '?';
   const parts = [`${i}. ${name}`];
@@ -35,14 +41,14 @@ function chordLine(e: ChordEvent, i: number, o: NoteNameOptions): string {
   if (e.voicing) parts.push(`· ${e.voicing.type}, degrees ${e.voicing.degrees.join(' ')}, ${e.voicing.open ? 'open' : 'closed'} ${e.voicing.spread}`);
   parts.push(`· ${notes}`);
   if (e.bassNote !== null) parts.push(`over bass ${noteText(e.bassNote, o)}`);
-  parts.push(`· ${where(e)} · vel ${Math.round(stats(e.vels).mean)}`);
+  parts.push(`· ${where(e, pieceBar)} · vel ${Math.round(stats(e.vels).mean)}`);
   if (e.lead) parts.push(`· moved ${e.lead.total} st, ${e.lead.common} common, 7th→3rd ${e.lead.seventhToThird ? 'yes' : 'no'}`);
   if (e.clashes.length) parts.push(`· CLASH ${e.clashes.map((c) => `${noteText(c.a, o)}/${noteText(c.b, o)} (${c.partB})`).join(', ')}`);
   return parts.join(' ');
 }
 
-function lineLine(e: LineEvent, o: NoteNameOptions): string {
-  return `${noteText(e.note, o)} ${e.degree ?? '?'} (${e.role ?? 'no chord'}) ${where(e)} vel ${e.vel}`;
+function lineLine(e: LineEvent, o: NoteNameOptions, pieceBar: number | null = null): string {
+  return `${noteText(e.note, o)} ${e.degree ?? '?'} (${e.role ?? 'no chord'}) ${where(e, pieceBar)} vel ${e.vel}`;
 }
 
 /** Build the card from the take, trimming the oldest events to stay under the limit. */
@@ -54,7 +60,7 @@ export function buildAskCard(take: Take | null, ctx: AskContext): string {
     '',
     `Question: ${ctx.question.trim() || 'Give me feedback on this take'}`,
     '',
-    `Context: ${ctx.mode} · ${ctx.tempo}${ctx.backing ? ` · backing ${ctx.backing}` : ''} · hand split ${noteText(ctx.split, o)}`,
+    `Context: ${ctx.mode} · ${ctx.tempo}${ctx.backing ? ` · backing ${ctx.backing}` : ''} · hand split ${noteText(ctx.split, o)}${ctx.following ? ` · Following piece: ${ctx.following.title}` : ''}`,
     ...(ctx.set ? [`Set: ${ctx.set}`] : []),
   ];
   if (!take || !take.events.length) return [...header, '', 'No take yet: nothing played since the app opened.'].join('\n');
@@ -85,12 +91,15 @@ export function buildAskCard(take: Take | null, ctx: AskContext): string {
   ].filter(Boolean);
 
   // Events, newest kept: add from the end until the card is full.
+  // Following a piece: align the whole take first, then trim.
+  const barOf = ctx.following ? followBars(ctx.following, take.events) : null;
   const eventLines: string[] = [];
   let i = chords.length;
   const body = () => [...header, ...summary, '', 'Chords and right-hand notes, in order:', ...eventLines].join('\n');
   for (let k = take.events.length - 1; k >= 0; k--) {
     const e = take.events[k];
-    const line = e.kind === 'chord' ? chordLine(e, i--, o) : `   RH ${lineLine(e, o)}`;
+    const pb = barOf ? barOf[k] : null;
+    const line = e.kind === 'chord' ? chordLine(e, i--, o, pb) : `   RH ${lineLine(e, o, pb)}`;
     eventLines.unshift(line);
     if (body().length > CARD_LIMIT) {
       eventLines.shift();

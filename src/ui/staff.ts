@@ -1,5 +1,5 @@
 // The staff view (B5.7): VexFlow, loaded only when it is opened, so it never counts towards the first-load budget.
-import { parseHand, type Piece, type PNote } from '../core/piece.ts';
+import { parseHand, timeOf, type Piece, type PNote } from '../core/piece.ts';
 
 const NAMES = ['c', 'c', 'd', 'd', 'e', 'f', 'f', 'g', 'g', 'a', 'a', 'b'];
 const SHARP_PC = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -36,7 +36,6 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
   ctx.scale(S, S);
   ctx.setFillStyle('#EEF3F1'); ctx.setStrokeStyle('#EEF3F1');
   ctx.setFont('JetBrains Mono, monospace', 11, 'normal');
-  const [num, den] = p.time.split('/').map(Number);
   const ink = { fillStyle: '#EEF3F1', strokeStyle: '#EEF3F1' };
   for (let i = 0; i < count; i++) {
     const n = from + i;
@@ -45,7 +44,9 @@ export async function drawStaff(host: HTMLElement, p: Piece, from: number, to: n
     const x = 8 + (i % per) * barW, y = Math.floor(i / per) * LINE + 34;
     const stave = new VF.Stave(x, y, barW);
     if (first) { stave.addClef('treble'); stave.addKeySignature(p.key); }
-    if (i === 0) stave.addTimeSignature(p.time);
+    const barTime = timeOf(p, bar);
+    if (i === 0 || barTime !== timeOf(p, p.bars[n - 2])) stave.addTimeSignature(barTime);
+    const [num, den] = barTime.split('/').map(Number);
     stave.setContext(ctx).draw();
     // Bar number and the chords above the bar, in words.
     ctx.fillText(String(n), x + 2, y - 26);

@@ -3,7 +3,7 @@
 // listen-only rule stands. The grid is shifted by the output latency so the
 // beat you hear is the beat you are judged against. [T] Pixel output latency,
 // worse on Bluetooth headphones: use a cable or the phone speaker.
-import { bandVoicing, type ChordSpec } from '../core/theory.ts';
+import { bandVoicing, bassPcs, type ChordSpec } from '../core/theory.ts';
 
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
@@ -58,7 +58,7 @@ class Band {
    * which is the grid start for timing.
    */
   /** Each entry is one bar: a chord, or two chords of two beats each. */
-  start(chords: (ChordSpec | ChordSpec[])[], bpm: number, opts: { comp?: boolean } = {}): number {
+  start(chords: (ChordSpec | ChordSpec[])[], bpm: number, opts: { comp?: boolean; /** Whole beats in each bar of `chords` (default 4; a 7/8 bar rounds to 4). The count-in is always 4. */ lengths?: number[] } = {}): number {
     const c = this.ensure();
     this.stop();
     const beat = 60 / bpm;
@@ -68,29 +68,33 @@ class Band {
     let prevVoicing: number[] | null = null;
     const bars = chords.map((b) => (Array.isArray(b) ? b : [b]));
     const voicings = bars.map((bar) => bar.map((ch) => (prevVoicing = bandVoicing(ch, prevVoicing))));
+    const lens = bars.map((_, i) => Math.max(1, Math.round(opts.lengths?.[i] ?? 4)));
+    // Where each beat falls: -1 is the count-in bar; then bar i of the loop, which may be shorter or longer than four beats.
+    let barIdx = -1, beatInBar = 0, barLen = 4;
     const tick = () => {
       const horizon = c.currentTime + 0.2;
       while (t0 + nextBeat * beat < horizon) {
         const t = t0 + nextBeat * beat;
-        const bar = Math.floor(nextBeat / 4);
-        const b = nextBeat % 4;
-        if (bar === 0) {
+        const b = beatInBar;
+        if (barIdx < 0) {
           this.click(t, b === 0);
         } else {
-          const i = (bar - 1) % bars.length;
-          const half = bars[i].length > 1 && b >= 2 ? 1 : 0;
+          const i = barIdx % bars.length;
+          const half = bars[i].length > 1 && b >= barLen / 2 ? 1 : 0;
           const ch = bars[i][half];
           const v = voicings[i][half];
           this.ride(t, b === 0 ? 0.5 : 0.4);
-          if (b === 1 || b === 3) { this.ride(t + beat * 2 / 3, 0.28); this.hat(t); }
-          if (b === 0) this.bass(ch.root, t, beat * 1.9);
-          if (b === 2) this.bass(half ? ch.root : (ch.root + 7) % 12, t, beat * 1.9);
+          if (b % 2 === 1) { this.ride(t + beat * 2 / 3, 0.28); this.hat(t); }
+          const bp = bassPcs(ch, half === 1);
+          if (b === 0) this.bass(bp.beat1, t, beat * 1.9);
+          if (b === 2 && barLen >= 4) this.bass(bp.beat3, t, beat * 1.9);
           if (opts.comp !== false) {
-            if (b === 0 || (b === 2 && half)) this.keys(v, t, beat * 0.9, 0.22);
+            if (b === 0 || (b === Math.ceil(barLen / 2) && half)) this.keys(v, t, beat * 0.9, 0.22);
             if (b === 1 || (b === 3 && half)) this.keys(v, t + beat * 2 / 3, beat * 0.5, 0.16);
           }
         }
         nextBeat++;
+        if (++beatInBar >= barLen) { beatInBar = 0; barIdx++; barLen = lens[barIdx % bars.length]; }
       }
     };
     tick();

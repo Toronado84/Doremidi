@@ -1,6 +1,6 @@
 // A8.4 Decompose and rebuild: every piece can be taken apart into layers and put back together.
 // Built on the phone from the chords (and the notes, when there are some). Pure: a piece in, timed notes out.
-import { barBeats, parseHand, type Piece } from './piece.ts';
+import { lengthOf, parseHand, type Piece } from './piece.ts';
 import { defaultDegrees, fitDegree, parseSymbol, pcOfDegree, voiceDegrees, type ParsedChord } from './symbols.ts';
 
 export type Layer = 'bones' | 'shells' | 'voicings' | 'melody' | 'together';
@@ -24,7 +24,7 @@ export function playBars(p: Pick<Piece, 'sections' | 'roadmap' | 'bars'>): numbe
 const low = (pc: number, lo: number) => lo + ((pc - lo) % 12 + 12) % 12;
 
 function chordPitches(c: ParsedChord, layer: Layer, prev: number[] | null): number[] {
-  const root = [low(c.root, 38)];
+  const root = [low(c.bass ?? c.root, 38)];
   if (layer === 'bones' || layer === 'shells') {
     const third = fitDegree(c, '3'), seventh = fitDegree(c, '7') ?? fitDegree(c, '5');
     const ds = [third, seventh].filter((d): d is string => !!d);
@@ -37,14 +37,15 @@ function chordPitches(c: ParsedChord, layer: Layer, prev: number[] | null): numb
 /** Notes of one layer over a range of bars (1-based, inclusive), at `bpm`, starting at 0 ms. */
 export function layerNotes(p: Piece, layer: Layer, bpm: number, range?: [number, number]): TimedNote[] {
   const beatMs = 60000 / bpm;
-  const len = barBeats(p.time);
   const order = playBars(p).filter((b) => !range || (b >= range[0] && b <= range[1]));
+  const starts = barStartsMs(p, order, bpm);
   const out: TimedNote[] = [];
   let prev: number[] | null = null;
   let carry: ParsedChord | null = null;
   order.forEach((n, i) => {
     const bar = p.bars[n - 1];
-    const t0 = i * len * beatMs;
+    const len = lengthOf(p, bar);
+    const t0 = starts[i];
     const chords = bar.chords.map((c) => parseSymbol(c)).filter((c): c is ParsedChord => !!c);
     if (!chords.length && carry) chords.push(carry);
     if (chords.length) carry = chords[chords.length - 1];
@@ -79,4 +80,14 @@ function pushHand(out: TimedNote[], notes: ReturnType<typeof parseHand>, t0: num
   }
 }
 
-export const totalMs = (p: Piece, bpm: number, range?: [number, number]) => playBars(p).filter((b) => !range || (b >= range[0] && b <= range[1])).length * barBeats(p.time) * (60000 / bpm);
+/** When each bar of `order` starts, in ms from the first, honouring a bar's own time signature. */
+export function barStartsMs(p: Piece, order: number[], bpm: number): number[] {
+  const beatMs = 60000 / bpm;
+  let t = 0;
+  return order.map((n) => { const s = t; t += lengthOf(p, p.bars[n - 1]) * beatMs; return s; });
+}
+
+export const totalMs = (p: Piece, bpm: number, range?: [number, number]) => {
+  const order = playBars(p).filter((b) => !range || (b >= range[0] && b <= range[1]));
+  return order.reduce((a, n) => a + lengthOf(p, p.bars[n - 1]), 0) * (60000 / bpm);
+};

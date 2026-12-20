@@ -11,7 +11,7 @@ export function specOf(sym: string): ChordSpec | null {
   if (!c) return null;
   let q: Quality | null = qualityOf(c);
   if (!q) q = c.degrees.includes('b5') && c.degrees.includes('b3') ? 'm7b5' : c.degrees.includes('b3') ? 'm7' : c.degrees.includes('3') ? 'maj7' : '7';
-  return { root: c.root, quality: q };
+  return { root: c.root, quality: q, ...(c.bass !== null && c.bass !== c.root ? { bass: c.bass } : {}) };
 }
 
 /** One chorus of the tune as the band plays it: a chord, or two chords, per bar, in play order. */

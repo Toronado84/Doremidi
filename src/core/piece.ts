@@ -15,6 +15,8 @@ export interface PBar {
   conf: Confidence;
   /** A bar that opens a piece early may be shorter than the time signature. */
   pickup?: boolean;
+  /** This bar's own time signature, only when it differs from the piece's (a 2/4 bar in a 4/4 tune). */
+  time?: string;
   /** Alex has looked at this bar and said it is right. */
   verified?: boolean;
   /** Alex marked it for Claude to read again. */
@@ -103,10 +105,15 @@ export function parseHand(src: string, where = ''): PNote[] {
   });
 }
 
+export const TIME_RE = /^\d{1,2}\/(2|4|8|16)$/;
 export const barBeats = (time: string): number => {
   const m = time.match(/^(\d{1,2})\/(2|4|8|16)$/);
   return m ? (Number(m[1]) * 4) / Number(m[2]) : 4;
 };
+/** The time signature a bar is in: its own, or the piece's. */
+export const timeOf = (p: Pick<Piece, 'time'>, b: Pick<PBar, 'time'>): string => b.time ?? p.time;
+/** Length of a bar in quarter-note beats. */
+export const lengthOf = (p: Pick<Piece, 'time'>, b: Pick<PBar, 'time'>): number => barBeats(timeOf(p, b));
 
 // ---------- key signatures ----------
 
@@ -122,13 +129,13 @@ const SUM_TOLERANCE = 0.02;
 
 export function checkBar(b: PBar, piece: Pick<Piece, 'time' | 'key'>): BarCheck {
   const issues: string[] = [], chromatic: string[] = [];
-  const len = barBeats(piece.time);
+  const len = barBeats(timeOf(piece, b));
   for (const [hand, src] of [['right hand', b.rh], ['left hand', b.lh]] as const) {
     let notes: PNote[] = [];
     try { notes = parseHand(src, `Bar ${b.n} ${hand}: `); } catch (e) { issues.push((e as Error).message); continue; }
     if (!notes.length) continue;
     const sum = notes.reduce((a, n) => a + n.beats, 0);
-    if (b.pickup ? sum > len + SUM_TOLERANCE : Math.abs(sum - len) > SUM_TOLERANCE) issues.push(`${hand} adds up to ${Math.round(sum * 100) / 100} beats; a bar of ${piece.time} has ${len}.`);
+    if (b.pickup ? sum > len + SUM_TOLERANCE : Math.abs(sum - len) > SUM_TOLERANCE) issues.push(`${hand} adds up to ${Math.round(sum * 100) / 100} beats; a bar of ${timeOf(piece, b)} has ${len}.`);
     for (const n of notes) {
       n.pitches.forEach((p, i) => {
         if (p < 21 || p > 108) issues.push(`${hand}: pitch ${p} is off the keyboard (21 to 108).`);
@@ -181,7 +188,7 @@ export function pieceFromObject(o: Record<string, unknown>, id: string, now = Da
   const kind = o.kind;
   if (kind !== 'chart' && kind !== 'lead' && kind !== 'score') bad('"kind" must be chart, lead or score.');
   const time = txt(o, 'time', 5);
-  if (!/^\d{1,2}\/(2|4|8|16)$/.test(time)) bad(`"time" "${time}" must look like 4/4 or 3/4.`);
+  if (!TIME_RE.test(time)) bad(`"time" "${time}" must look like 4/4 or 3/4.`);
   const tempo = typeof o.tempo === 'number' ? o.tempo : 100;
   if (!Number.isFinite(tempo) || tempo < 40 || tempo > 240) bad('"tempo" must be 40 to 240.');
   if (!Array.isArray(o.bars)) bad('"bars" must be a list.');
@@ -196,7 +203,12 @@ export function pieceFromObject(o: Record<string, unknown>, id: string, now = Da
     if (chords.some((c) => typeof c !== 'string')) bad(`Bar ${n}: "chords" must be a list of chord symbols.`);
     for (const k of ['rh', 'lh']) if (b[k] !== undefined && typeof b[k] !== 'string') bad(`Bar ${n}: "${k}" must be text.`);
     const conf = b.conf === 'sure' ? 'sure' : 'check'; // anything unmarked is a check
-    return { n: n as number, chords: chords as string[], rh: ((b.rh as string) ?? '').trim(), lh: ((b.lh as string) ?? '').trim(), conf, ...(b.pickup === true ? { pickup: true } : {}) };
+    let barTime: string | undefined;
+    if (b.time !== undefined && b.time !== null && b.time !== '') {
+      if (typeof b.time !== 'string' || !TIME_RE.test(b.time.trim())) bad(`Bar ${n}: "time" ${JSON.stringify(b.time)} must look like 4/4, 3/4 or 2/4.`);
+      if ((b.time as string).trim() !== time) barTime = (b.time as string).trim();
+    }
+    return { n: n as number, chords: chords as string[], rh: ((b.rh as string) ?? '').trim(), lh: ((b.lh as string) ?? '').trim(), conf, ...(b.pickup === true ? { pickup: true } : {}), ...(barTime ? { time: barTime } : {}) };
   });
   const sec = (o.sections ?? {}) as Record<string, unknown>;
   const sections: Piece['sections'] = {};

@@ -129,8 +129,9 @@ export function pieceFromMusicXml(xml: string, id: string, now = Date.now()): Pi
   if (doc.name !== 'score-partwise') bad(doc.name === 'score-timewise' ? 'This is a timewise MusicXML file; the app reads partwise files. Export again as partwise.' : 'This is not a MusicXML score.');
   const part = kid(doc, 'part') ?? bad('The score has no parts.');
   const title = val(kid(doc, 'work'), 'work-title') || val(kid(doc, 'movement-title') ? doc : undefined, 'movement-title') || 'Untitled';
-  let div = 1, time = '4/4', key: Key = 'C', tempo = 100, minor = false, voicesSeen = false, staves = 1;
+  let firstTime = '', div = 1, time = '4/4', key: Key = 'C', tempo = 100, minor = false, voicesSeen = false, staves = 1;
   const bars: Piece['bars'] = [];
+  const barTimes: string[] = [];
   const repeats: { bar: number; dir: 'forward' | 'backward' }[] = [];
   const endingAt: { bar: number; num: string; type: string }[] = [];
   let hasNotes = false, hasChords = false;
@@ -141,7 +142,7 @@ export function pieceFromMusicXml(xml: string, id: string, now = Date.now()): Pi
     if (attrs) {
       if (kid(attrs, 'divisions')) div = Number(val(attrs, 'divisions')) || div;
       const t = kid(attrs, 'time');
-      if (t) time = `${val(t, 'beats')}/${val(t, 'beat-type')}`;
+      if (t) { time = `${val(t, 'beats')}/${val(t, 'beat-type')}`; if (!firstTime) firstTime = time; }
       const k = kid(attrs, 'key');
       if (k) { minor = val(k, 'mode') === 'minor'; key = keyFromFifths(Number(val(k, 'fifths')) || 0, minor); }
       if (kid(attrs, 'staves')) staves = Number(val(attrs, 'staves')) || 1;
@@ -182,8 +183,12 @@ export function pieceFromMusicXml(xml: string, id: string, now = Date.now()): Pi
     const bar: Piece['bars'][number] = { n, chords, rh: hand(1), lh: staves > 1 ? hand(2) : '', conf: 'sure' };
     const len = barBeats(time);
     if (n === 1 && bar.rh) { const sum = evs.filter((e) => e.staff === 1).reduce((a, e) => a + e.beats, 0); if (sum < len - 0.02) bar.pickup = true; }
+    // A measure in a different time signature from the piece's first keeps its own.
+    barTimes.push(time);
     bars.push(bar);
   });
+  const base = firstTime || '4/4';
+  bars.forEach((b, i) => { if (barTimes[i] !== base) b.time = barTimes[i]; });
   if (!bars.length) bad('The score has no measures.');
   if (bars.length > 64) bad(`The score has ${bars.length} bars; the app takes up to 64 in a piece.`);
   if (voicesSeen) bars.forEach((b) => { b.conf = 'check'; });
@@ -201,7 +206,7 @@ export function pieceFromMusicXml(xml: string, id: string, now = Date.now()): Pi
   ends.forEach((e) => { const stop = endingAt.find((x) => x.bar >= e.bar && x.num === e.num && x.type !== 'start'); endings[e.num] = Array.from({ length: (stop?.bar ?? e.bar) - e.bar + 1 }, (_, j) => e.bar + j); });
 
   const kind = hasNotes ? (staves > 1 ? 'score' : hasChords ? 'lead' : 'score') : 'chart';
-  const piece = pieceFromObject({ title: title.slice(0, 80), kind, key, time, tempo: Math.max(40, Math.min(240, tempo)), feel: 'straight', source: 'musicxml', sections, roadmap, bars, endings, notes: minor ? 'Minor key: shown as its relative major.' : undefined }, id, now);
+  const piece = pieceFromObject({ title: title.slice(0, 80), kind, key, time: base, tempo: Math.max(40, Math.min(240, tempo)), feel: 'straight', source: 'musicxml', sections, roadmap, bars, endings, notes: minor ? 'Minor key: shown as its relative major.' : undefined }, id, now);
   checkStructure(piece);
   return piece;
 }

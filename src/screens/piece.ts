@@ -1,9 +1,10 @@
 // The piece player (A8.5): chart view with a bar counter, numbers view, staff view (VexFlow, lazy),
 // the five layers, a section loop and a speed. It plays through Web Audio only; it never sends MIDI.
-import { barBeats, numeralOf, type Piece } from '../core/piece.ts';
+import { lengthOf, numeralOf, type Piece } from '../core/piece.ts';
 import { FADES, formGrid, shownChords, type FadeLevel } from '../core/form.ts';
 import { app } from '../app.ts';
-import { LAYERS, layerNotes, playBars, type Layer } from '../core/layers.ts';
+import { setFollowing } from '../io/follow.ts';
+import { LAYERS, barStartsMs, layerNotes, playBars, type Layer } from '../core/layers.ts';
 import { band } from '../io/band.ts';
 import { recorder } from '../io/recorder.ts';
 import { getPiece, savePiece } from '../store/pieces.ts';
@@ -44,7 +45,7 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
         const hidden = fade > 0 && !shown.length && b.chords.length > 0;
         const real = b.chords.length ? (view === 'numbers' ? b.chords.map((c) => numeralOf(c, p.key)) : b.chords).join('  ') : '·';
         const label = hidden ? '·' : view === 'numbers' ? shown.map((c) => numeralOf(c, p.key)).join('  ') || '·' : shown.join('  ') || '·';
-        const li = h('li', { class: `pcell${inRange ? '' : ' off'}${hidden ? ' faded' : ''}`, 'aria-label': hidden ? `Bar ${b.n}: hidden` : `Bar ${b.n}: ${b.chords.join(', ') || 'no chord'}` }, h('i', {}, String(b.n)), h('b', {}, label));
+        const li = h('li', { class: `pcell${inRange ? '' : ' off'}${hidden ? ' faded' : ''}`, 'aria-label': hidden ? `Bar ${b.n}: hidden` : `Bar ${b.n}${b.time ? ` in ${b.time}` : ''}: ${b.chords.join(', ') || 'no chord'}` }, h('i', {}, b.time ? `${b.n} · ${b.time}` : String(b.n)), h('b', {}, label));
         if (hidden) li.addEventListener('click', () => { const bb = li.querySelector('b')!; bb.textContent = real; setTimeout(() => { if (li.isConnected) bb.textContent = '·'; }, 1800); });
         cells.set(b.n, li);
         return li;
@@ -70,13 +71,15 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
       const notes = layerNotes(p, layer, bpm(), [from, to]);
       if (!notes.length) { toast(layer === 'melody' ? 'This piece has no melody notes.' : 'Nothing to play in that range.'); return; }
       const len = band.playTake(notes);
-      const barMs = barBeats(p.time) * (60000 / bpm());
       const bars = order();
-      playing = true; t0 = performance.now(); paintCtl();
+      const starts = barStartsMs(p, bars, bpm());
+      playing = true; t0 = performance.now(); setFollowing(p); paintCtl();
       void savePiece({ ...p, lastPlayed: Date.now() });
       const tick = () => {
         if (!playing) return;
-        const i = Math.min(bars.length - 1, Math.floor((performance.now() - t0 - 80) / barMs));
+        const el = performance.now() - t0 - 80;
+        let i = 0;
+        while (i + 1 < bars.length && starts[i + 1] <= el) i++;
         cells.forEach((c, n) => c.classList.toggle('cur', n === bars[Math.max(0, i)]));
         counter.textContent = `Bar ${bars[Math.max(0, i)]} of ${p.bars.length}`;
         raf = requestAnimationFrame(tick);
@@ -91,14 +94,14 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
     const formStop = () => { forming = false; cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); counter.textContent = ''; cells.forEach((c) => c.classList.remove('cur')); };
     const keepForm = async () => {
       if (forming) { formStop(); const t = await recorder.stop(); paintCtl(); if (t) location.hash = `#/take/${encodeURIComponent(t.id)}`; return; }
-      if (p.time !== '4/4') { toast('Keep the form works in 4/4 for now.'); return; }
+      if (p.bars.some((b) => lengthOf(p, b) !== 4)) { toast('Keep the form works when every bar is in 4/4 for now.'); return; }
       if (recorder.active) { toast('Stop the take that is running first.'); return; }
       stop();
       const g = formGrid(p);
       const choruses = 4, barMs = (4 * 60000) / bpm();
       band.volume = app.settings.bandVolume;
       const start = band.start(g, bpm());
-      forming = true;
+      forming = true; setFollowing(p);
       await recorder.start({ kind: 'piece', refId: `piece:${p.id}`, key: p.key, tempo: bpm(), mode: 'click', aim: 'improv', gridAbs: start, loopBars: g.length * choruses, gridChords: g, settings: { latencyMs: app.settings.latencyMs, jitterFloorMs: app.settings.timing?.floorMs ?? 0, band: true } });
       paintCtl();
       const order = playBars(p);
@@ -139,7 +142,7 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
     const paintAll = () => { paintView(); paintCtl(); };
 
     page.append(h('a', { class: 'back', href: `#/library/pieces/${p.id}` }, `← ${p.title}`),
-      h('header', {}, h('div', { class: 'eyebrow' }, `${p.key} · ${p.time} · ${p.tempo} BPM`), h('h1', {}, p.title)),
+      h('header', {}, h('div', { class: 'eyebrow' }, `${p.key} · ${p.time}${p.bars.some((b) => b.time) ? ' and changes' : ''} · ${p.tempo} BPM`), h('h1', {}, p.title)),
       segmented([{ value: 'chart', label: 'Chart' }, { value: 'numbers', label: 'Numbers' }, { value: 'staff', label: 'Staff', ...(p.kind === 'chart' ? {} : {}) }], view, (v) => { view = v as View; paintView(); }, 'View'),
       counter, grid, staff, ctl);
     paintAll();
@@ -147,5 +150,5 @@ export function mountPiece(root: HTMLElement, id: string | null): () => void {
     cleanup = () => { off(); };
   }
   let cleanup = () => {};
-  return () => { alive = false; cleanup(); cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); if (recorder.active) void recorder.stop(); };
+  return () => { alive = false; setFollowing(null); cleanup(); cancelAnimationFrame(raf); clearTimeout(endTimer); band.stop(); if (recorder.active) void recorder.stop(); };
 }

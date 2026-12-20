@@ -3,6 +3,7 @@
 import { app } from '../app.ts';
 import { buildAskCard, claudeLink, parseProjectId } from '../core/askcard.ts';
 import { noteText } from '../core/notes.ts';
+import { getFollowing } from '../io/follow.ts';
 import { midi } from '../io/midi.ts';
 import { h, toast } from './dom.ts';
 import { overlays } from '../shell/overlays.ts';
@@ -39,6 +40,7 @@ export function openAsk(): void {
       backing: backing ? `${backing.symbol}${bass !== null ? ` over ${noteText(bass, o)}` : ''}` : null,
       split: app.settings.handSplit,
       naming: o,
+      following: getFollowing(),
     });
   };
   const refresh = () => {
