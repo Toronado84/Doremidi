@@ -56,6 +56,18 @@ Degrees allowed: ${ALLOWED_DEGREES.join(' ')}. Every degree must be in its chord
 Never send note names, MIDI numbers, "notes", "midi", "note_names" or "pitches":
 the app works out every note from the symbol and the degrees.
 
+## TAKE (app to Claude, never the other way)
+SECOND-EAR-TAKE v1
+{"take":{"id","date","kind","ref","key","tempo","speedPct","bars","aim","jitterMs"},
+ "headline":"…","findings":[{"id","metric","bars","hand","value","unit","pm","n","conf",
+ "when","type"}],"bars":[{"n","off","wrong","vel"}],"history":[…],"tendencies":[],
+ "tried":[],"selfReport":[{"q","a"}],"ask":"…"}
+Every number is measured by the app from MIDI: timing, pitch, velocity and pedal.
+It cannot hear tone, touch, fingering or tension; selfReport is Alex's own words.
+Types: knowledge, coordination, reading, attention, feel. conf: low, medium, high.
+Answer a TAKE in this order: what the numbers say, the most likely cause, one exercise,
+one question back. Reply with a REPLY block. Never praise what was not measured.
+
 ## IDs
 Skills: ${ALL_SKILLS.map((s) => s.id).join(', ')}.
 Drills: ${ALL_DRILLS.map((d) => d.id).join(', ')}.

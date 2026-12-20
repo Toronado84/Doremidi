@@ -16,6 +16,8 @@ export interface Take {
   tempo: number;
   speedPct?: number;
   bars?: [number, number];
+  /** Where the band's grid sits in this take (loops with the band): ms from take start to bar 1, which is the count-in. */
+  grid?: { startMs: number; beatMs: number; countInBars: number; loopBars: number };
   mode: 'click' | 'freetime';
   aim?: string;
   handSplit?: number;
