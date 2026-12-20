@@ -9,13 +9,13 @@ import { proposeSet, weekOf, type WeekSet } from '../core/set.ts';
 import { loadMastery } from '../store/woodshed.ts';
 import { addCoach, getSet, saveLesson, saveSet } from '../store/library.ts';
 import { h, toast } from './dom.ts';
+import { overlays } from '../shell/overlays.ts';
 
 const keyLabel = (k: string) => k.replace(/b$/, '♭');
 type Done = (what: Parsed['type'] | null) => void;
 
 export function openImporter(initial = '', onDone: Done = () => {}): void {
-  document.querySelector('.sheet')?.remove();
-  document.querySelector('.scrim')?.remove();
+  if (document.querySelector('.sheet.importer')) return;
   const scrim = h('div', { class: 'scrim' });
   const box = h('textarea', { class: 'import-box', rows: 6, placeholder: 'Paste the whole reply from Second Ears here. The app finds the block in it.', 'aria-label': 'Reply from Claude' });
   box.value = initial;
@@ -30,19 +30,29 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
     box,
     h('div', { class: 'row' }, pasteBtn, h('span', { class: 'spacer' }), readBtn),
     found);
-  const close = (what: Parsed['type'] | null) => {
+  // Every sheet pushes a history entry so the back gesture closes it first (B3.6).
+  let result: Parsed['type'] | null = null;
+  let torn = false;
+  const finish = () => {
+    if (torn) return;
+    torn = true;
     sheet.classList.add('out'); scrim.classList.add('out');
     window.removeEventListener('keydown', esc);
-    window.removeEventListener('hashchange', onHash);
     setTimeout(() => { sheet.remove(); scrim.remove(); }, 280);
-    onDone(what);
+    onDone(result);
+  };
+  let ov: ReturnType<typeof overlays.push> | null = null;
+  /** `then` runs once the sheet is gone and the history has settled (a navigation, say). */
+  const close = (what: Parsed['type'] | null, then?: () => void) => {
+    result = what;
+    if (then) overlays.closeAllThen(then);
+    else { ov?.release(); finish(); }
   };
   const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(null); };
-  const onHash = () => close(null);
   window.addEventListener('keydown', esc);
-  window.addEventListener('hashchange', onHash);
   scrim.addEventListener('click', () => close(null));
   document.body.append(scrim, sheet);
+  ov = overlays.push(finish);
 
   const read = () => {
     const text = box.value;
@@ -56,9 +66,9 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
 
   const card = (p: Parsed): HTMLElement => {
     if (!p.ok) return h('section', { class: 'card' }, h('span', { class: 'lbl' }, `${p.type} · not imported`), h('p', { class: 'note-amber' }, p.error));
-    const apply = (label: string, fn: () => Promise<void>) => h('button', { class: 'primary', onclick: async (e: Event) => {
+    const apply = (label: string, fn: () => Promise<string | void>) => h('button', { class: 'primary', onclick: async (e: Event) => {
       (e.currentTarget as HTMLButtonElement).disabled = true;
-      try { await fn(); close(p.type); } catch (err) { toast(`Not saved: ${(err as Error).message}`); }
+      try { const go = await fn(); close(p.type, go ? () => { location.hash = go; } : undefined); } catch (err) { toast(`Not saved: ${(err as Error).message}`); }
     } }, label);
     switch (p.type) {
       case 'REPLY': {
@@ -84,7 +94,7 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
           h('h2', {}, l.title),
           h('p', { class: 'dim' }, `${l.chapter} · ${l.steps.length} steps: ${[...new Set(l.steps.map((s) => s.t))].join(', ')}`),
           ...warns.map((w) => h('p', { class: 'hint' }, w)),
-          apply('Save and open', async () => { await saveLesson(l); location.hash = `#/lessons/${l.id}`; }));
+          apply('Save and open', async () => { await saveLesson(l); return `#/library/lessons/${l.id}`; }));
       }
       case 'SET': {
         const s = p.data;

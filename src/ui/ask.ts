@@ -5,6 +5,7 @@ import { buildAskCard, claudeLink, parseProjectId } from '../core/askcard.ts';
 import { noteText } from '../core/notes.ts';
 import { midi } from '../io/midi.ts';
 import { h, toast } from './dom.ts';
+import { overlays } from '../shell/overlays.ts';
 
 function tempoText(): string {
   const g = app.grid();
@@ -49,9 +50,13 @@ export function openAsk(): void {
   refresh();
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-  const close = () => {
+  let torn = false;
+  let ov: ReturnType<typeof overlays.push> | null = null;
+  const close = () => { ov?.release(); teardown(); };
+  const teardown = () => {
+    if (torn) return;
+    torn = true;
     window.removeEventListener('keydown', onKey);
-    window.removeEventListener('hashchange', close);
     window.visualViewport?.removeEventListener('resize', lift);
     window.visualViewport?.removeEventListener('scroll', lift);
     sheet.classList.add('out');
@@ -136,6 +141,7 @@ export function openAsk(): void {
     midi.activeNames().length ? '' : h('p', { class: 'hint' }, 'No MIDI input connected, so the card has no playing in it.'),
   );
   document.body.append(scrim, sheet);
+  ov = overlays.push(teardown);
   window.addEventListener('keydown', onKey);
   // Keep the sheet above the on-screen keyboard. With interactive-widget=
   // resizes-content the page already shrinks; this covers browsers that don't.

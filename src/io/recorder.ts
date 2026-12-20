@@ -34,7 +34,8 @@ export const recorder = {
   get active() { return rec.active; },
   get id() { return rec.id; },
   get events() { return rec.eventCount; },
-  get elapsedMs() { return rec.elapsedMs; },
+  /** Wall time since Record, for the plain timer. */
+  get elapsedMs() { return rec.active ? performance.now() - t0 : 0; },
   onChange(fn: () => void): () => void { listeners.add(fn); return () => listeners.delete(fn); },
   marker: (kind: string, n?: number) => rec.marker(performance.now() - t0, kind, n),
 
@@ -55,6 +56,11 @@ export const recorder = {
 
   async stop(): Promise<Take | null> {
     clearInterval(timer);
+    if (await rec.discardIfEmpty()) {
+      if (!app.settings.standMode) void setWakeLock(false);
+      notify();
+      return null;
+    }
     const t = await rec.stop(performance.now());
     if (!app.settings.standMode) void setWakeLock(false);
     notify();

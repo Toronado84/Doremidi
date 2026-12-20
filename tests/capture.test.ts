@@ -137,6 +137,7 @@ class MemSink implements TakeSink {
   open: Take | null = null; closed: Take | null = null; notes: unknown[] = [];
   async saveOpen(t: Take) { this.open = t; }
   async saveClosed(t: Take, n: unknown[]) { this.closed = t; this.notes = n; this.open = null; }
+  async discard() { this.open = null; }
 }
 
 test('crash recovery: a take cut off mid-way keeps all but the last 5 s', async () => {

@@ -3,7 +3,7 @@
 // read from stored sessions and mastery; nothing is estimated.
 import { app } from '../app.ts';
 import { COURSE } from '../core/course.ts';
-import { dayOf, gate, get, streak, type MasteryMap } from '../core/mastery.ts';
+import { dayOf, gate, get, type MasteryMap } from '../core/mastery.ts';
 import { KEY_ORDER, type Key } from '../core/theory.ts';
 import { listSessions, loadMastery, type SessionRecord } from '../store/woodshed.ts';
 import { h } from '../ui/dom.ts';
@@ -32,7 +32,7 @@ function draw(body: HTMLElement, m: MasteryMap, sessions: SessionRecord[]) {
 
   body.replaceChildren(
     h('section', { class: 'card stats rise' },
-      stat(String(streak(days, today)), 'days in a row'),
+      stat(String(days.filter((d) => (Date.parse(today) - Date.parse(d)) / 86400000 < 30).length), 'days practised this month'),
       stat(String(Math.round(week / 60000)), 'minutes this week'),
       stat(String(sessions.length), 'sessions')),
     h('section', { class: 'card rise' }, h('span', { class: 'lbl' }, `Key rings · Unit ${unit.n}`), rings(m, unit.skills.map((s) => s.id)),

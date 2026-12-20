@@ -1,4 +1,4 @@
-/* SECOND EAR design tokens: "noise in, signal out". Alex brand v0.1.
+/* Second Ear design tokens: "noise in, signal out". Alex brand v0.1.
    Dark first. No red anywhere. No pure white or black. */
 
 @font-face {
@@ -33,11 +33,28 @@
   --mute: #6F8481;
 
   /* Design System v2: no shadows. Active things glow (Teal 18%, 24 px blur). */
-  --glow: 0 0 24px rgba(43, 196, 180, 0.18);
   --teal-glow: 0 0 24px rgba(43, 196, 180, 0.18);
   --teal-bright-glow: 0 0 24px rgba(127, 240, 225, 0.18);
   /* The 1 px inner top highlight on every card, 6% Paper. */
   --hi: inset 0 1px 0 rgba(238, 243, 241, 0.06);
+
+  /* Design System v3 (Master Spec B4). Depth by tone, not shadow. */
+  --s0: #0B1114;   /* page */
+  --s1: #0F1E21;   /* cards */
+  --s2: #10292C;   /* raised cards, sheets, rail */
+  --s3: #173539;   /* pressed, selected rows, chip fill */
+  --hairline: #1F3A3D;
+  --glow: 0 0 24px rgba(43, 196, 180, 0.35);   /* active things only */
+  --glow-ring: 0 0 0 1px rgba(43, 196, 180, 0.5);
+  --r-card: 20px; --r-btn: 14px; --r-chip: 999px; --r-bar: 28px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  --t-fast: 120ms; --t-base: 200ms; --t-slow: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* A critically damped spring, 280 ms, as a linear() easing. */
+  --ease-spring: linear(0, 0.18 6%, 0.5 14%, 0.74 22%, 0.88 30%, 0.96 40%, 0.99 52%, 1);
+  --t-spring: 280ms;
+  --z-stage: 0; --z-bars: 10; --z-rail: 20; --z-scrim: 30; --z-sheet: 40; --z-toast: 50;
+  --bar-h: 64px;
 
   /* Type */
   --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif; /* 600, tabular figures */
@@ -81,5 +98,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur: 0ms; }
+  :root { --dur: 0ms; --t-fast: 120ms; --t-base: 120ms; --t-slow: 120ms; --t-spring: 120ms; --ease-spring: linear; }
 }
+
+/* Low-stimulation mode (Settings → Display): grain off, glow a 1 px ring, motion to fades. */
+html.lowstim {
+  --glow: var(--glow-ring);
+  --teal-glow: var(--glow-ring);
+  --teal-bright-glow: var(--glow-ring);
+  --dur: 120ms; --t-base: 120ms; --t-slow: 120ms; --t-spring: 120ms; --ease-spring: linear;
+}
+html.lowstim body::after { display: none; }
+html.lowstim * { animation-duration: 120ms !important; }

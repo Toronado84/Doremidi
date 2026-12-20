@@ -1,68 +1,86 @@
 import './styles/app.css';
+import './styles/kit.css';
+import './styles/shell.css';
 import { app } from './app.ts';
 import { initBattery } from './io/battery.ts';
 import { band } from './io/band.ts';
 import { h, toast } from './ui/dom.ts';
-import { icon } from './ui/icons.ts';
 import { setAskMode, setAskSet } from './ui/ask.ts';
 import { openImporter } from './ui/importer.ts';
 import { mountDiagnostics } from './screens/diagnostics.ts';
-import { mountLessons } from './screens/lesson.ts';
 import { mountLive } from './screens/live.ts';
 import { mountOnboarding } from './screens/onboarding.ts';
-import { mountProgress } from './screens/progress.ts';
 import { mountToday, currentSet, setLine } from './screens/today.ts';
-import { mountWoodshed } from './screens/woodshed.ts';
 import { mountSettings } from './screens/settings.ts';
 import { autoConnectMidi } from './screens/shared.ts';
 import { startFps } from './ui/fps.ts';
 import { setWakeLock } from './io/wakelock.ts';
 import { resolveHooks } from './ui/piano.ts';
 
-type Mount = (root: HTMLElement, arg: string | null) => () => void;
-const ROUTES: Record<string, { label: string; icon: Parameters<typeof icon>[0]; mount: Mount; ask: string }> = {
-  today: { label: 'Today', icon: 'today', mount: mountToday, ask: 'Today' },
-  play: { label: 'Play', icon: 'play', mount: mountLive, ask: 'Live · free play' },
-  progress: { label: 'Progress', icon: 'progress', mount: mountProgress, ask: 'Progress' },
-  settings: { label: 'Settings', icon: 'settings', mount: mountSettings, ask: 'Settings' },
-  // Reached from other screens, not the rail.
-  woodshed: { label: 'Course', icon: 'woodshed', mount: mountWoodshed, ask: 'Woodshed' },
-  lessons: { label: 'Lessons', icon: 'woodshed', mount: mountLessons, ask: 'Lesson' },
-  diagnostics: { label: 'Diagnostics', icon: 'diag', mount: mountDiagnostics, ask: 'Diagnostics' },
-};
-const IN_RAIL = ['today', 'play', 'progress', 'settings'];
-const ALIAS: Record<string, string> = { live: 'play' };
-const PARENT: Record<string, string> = { woodshed: 'today', lessons: 'today', diagnostics: 'settings' };
+import { parseRoute, destinationOf, type Destination, type Route } from './core/routes.ts';
+import { buildShell, type DrawerLink, type Shell } from './shell/shell.ts';
+import { recorder } from './io/recorder.ts';
+import { mountLibrary } from './screens/library.ts';
+import { mountYou } from './screens/you.ts';
+import { mountTake } from './screens/take.ts';
+import { mountData } from './screens/data.ts';
+import { openSheet } from './ui/kit/sheet.ts';
+import { copyFormats } from './screens/settings.ts';
 
-const main = h('main', { id: 'main' });
-const nav = h('nav', { class: 'rail', 'aria-label': 'Screens' },
-  h('span', { class: 'brand' }, h('b', {}, '2nd'), h('span', {}, 'Ear')),
-  h('span', { class: 'spacer' }),
-  IN_RAIL.map((id) => h('a', { href: `#/${id}`, 'data-route': id }, icon(ROUTES[id].icon), ROUTES[id].label)),
-);
+type Mount = (root: HTMLElement, r: Route) => () => void;
+interface Page { title: string; ask: string; mount: Mount }
 
-let unmount: (() => void) | null = null;
-function swap() {
-  const [raw0, arg] = location.hash.replace(/^#\/?/, '').split('/');
-  const raw = raw0 || 'today';
-  const id = ROUTES[ALIAS[raw] ?? raw] ? (ALIAS[raw] ?? raw) : 'today';
-  const r = ROUTES[id];
-  document.body.dataset.route = id;
-  setAskMode(r.ask);
-  unmount?.();
-  main.replaceChildren();
-  unmount = r.mount(main, arg ? decodeURIComponent(arg) : null);
-  nav.querySelectorAll('a').forEach((a) =>
-    a.dataset.route === (PARENT[id] ?? id) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  main.scrollTop = 0;
+/** What each route mounts. The old rail's screens move in without behaviour changes (B10). */
+function pageFor(r: Route): Page {
+  switch (r.dest) {
+    case 'today': return { title: 'Today', ask: 'Today', mount: (root) => mountToday(root) };
+    case 'play': return { title: 'Play', ask: 'Live · free play', mount: (root) => mountLive(root) };
+    case 'library': return { title: 'Library', ask: r.sub === 'course' ? 'Woodshed' : r.sub === 'lessons' ? 'Lesson' : 'Library', mount: mountLibrary };
+    case 'you': return { title: r.sub === 'takes' ? 'Takes' : 'You', ask: 'Progress', mount: mountYou };
+    case 'take': return { title: 'Take', ask: 'Take', mount: (root, rt) => mountTake(root, rt.arg) };
+    case 'drawer':
+      switch (r.sub) {
+        case 'settings': return { title: 'Settings', ask: 'Settings', mount: (root) => mountSettings(root) };
+        case 'diagnostics': return { title: 'Diagnostics', ask: 'Diagnostics', mount: (root) => mountDiagnostics(root) };
+        case 'data': return { title: 'Data', ask: 'Data', mount: (root) => mountData(root) };
+        case 'import': return { title: 'Import', ask: 'Import', mount: (root) => mountData(root, { openImport: true }) };
+        case 'kit': return { title: 'Kit', ask: 'Kit', mount: (root) => { const k = () => import('./ui/kit/page.ts').then((m) => m.mountKit(root)); void k(); return () => {}; } };
+        default: return { title: 'Settings', ask: 'Settings', mount: (root) => mountSettings(root) };
+      }
+  }
 }
 
-/** Page transitions: View Transitions where the browser has them, else a plain fade. [T] Pixel Chrome support. */
+let shell: Shell;
+let lastDest: Destination = 'today';
+let unmount: (() => void) | null = null;
+function swap() {
+  let r = parseRoute(location.hash);
+  // The kit page is hidden from production: it needs ?kit in the address.
+  if (r.dest === 'drawer' && r.sub === 'kit' && !(import.meta.env.DEV || new URLSearchParams(location.search).has('kit'))) r = parseRoute('#/today');
+  // Old routes redirect (kept for one release). replaceState does not raise hashchange.
+  if (r.redirected && location.hash !== `#/${r.canonical}`) history.replaceState(history.state, '', `#/${r.canonical}`);
+  const page = pageFor(r);
+  const dest = destinationOf(r, lastDest);
+  if (r.dest !== 'drawer' && r.dest !== 'take') lastDest = dest;
+  document.body.dataset.route = r.dest === 'drawer' ? (r.sub ?? 'settings') : r.dest === 'library' && r.sub === 'course' ? 'woodshed' : r.dest === 'library' && r.sub === 'lessons' ? 'lessons' : r.dest;
+  setAskMode(page.ask);
+  unmount?.();
+  shell.main.replaceChildren();
+  unmount = page.mount(shell.main, r);
+  shell.setRoute(dest, page.title);
+  shell.main.scrollTop = 0;
+}
+
+/** Page transitions: View Transitions where the browser has them, else a plain 120 ms fade. [T] Pixel Chrome support. */
 function route() {
-  const d = document as Document & { startViewTransition?: (fn: () => void) => unknown };
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (d.startViewTransition && !reduce) d.startViewTransition(swap);
-  else { swap(); if (!reduce) { main.classList.remove('fadein'); void main.offsetWidth; main.classList.add('fadein'); } }
+  const d = document as Document & { startViewTransition?: (fn: () => void) => { finished?: Promise<unknown>; ready?: Promise<unknown>; updateCallbackDone?: Promise<unknown> } };
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches || app.settings.lowStimulation;
+  if (d.startViewTransition && !reduce) {
+    // A newer navigation skips the older transition; that is not an error.
+    const vt = d.startViewTransition(swap);
+    for (const p of [vt.finished, vt.ready, vt.updateCallbackDone]) p?.catch(() => {});
+  }
+  else { swap(); if (!reduce) { shell.main.classList.remove('fadein'); void shell.main.offsetWidth; shell.main.classList.add('fadein'); } }
 }
 
 /** A reply shared to the app from Claude (Web Share Target, GET ?text=). */
@@ -104,17 +122,44 @@ async function boot() {
   registerServiceWorker();
   const shared = sharedText();
   if (!app.settings.onboarded && !shared) {
-    document.body.append(main);
+    startShell();
+    window.removeEventListener('hashchange', route);
     document.body.dataset.route = 'onboarding';
-    mountOnboarding(main, () => { document.body.append(main, nav); start(); });
+    unmount?.();
+    shell.main.replaceChildren();
+    mountOnboarding(shell.main, () => { document.body.dataset.route = ''; start(); });
     return;
   }
-  document.body.append(main, nav);
   start();
   if (shared) openImporter(shared, () => route());
 }
 
+function drawerLinks(): DrawerLink[] {
+  return [
+    { id: 'settings', label: 'Settings', icon: 'settings', href: '#/drawer/settings' },
+    { id: 'diagnostics', label: 'Diagnostics', icon: 'diag', href: '#/drawer/diagnostics' },
+    { id: 'import', label: 'Import', icon: 'import', run: () => openImporter('', () => route()) },
+    { id: 'data', label: 'Export and import data', icon: 'data', href: '#/drawer/data' },
+    { id: 'calibrate', label: 'Calibrate again', icon: 'calibrate', run: () => { void app.updateSettings({ onboarded: false }).then(() => location.reload()); } },
+    { id: 'formats', label: 'Copy block formats', icon: 'copy', run: () => void copyFormats() },
+    { id: 'about', label: 'About', icon: 'info', run: () => openSheet({ title: 'Second Ear', eyebrow: 'About', detent: 'auto', body: [
+      h('p', {}, 'A jazz piano practice coach. It listens to your piano and never sends a note back.'),
+      h('p', { class: 'mono dim' }, `Build ${__BUILD__}`),
+      h('p', { class: 'hint' }, 'No network after the first load. Your takes, pieces and scans stay on this phone unless you tap a share action.')] }) },
+  ];
+}
+
+function startShell() {
+  if (shell) return;
+  shell = buildShell(drawerLinks());
+  recorder.onChange(() => shell.setRecording(recorder.active));
+  void recorder.boot().then((n) => { if (n) toast(`${n === 1 ? 'A take was' : `${n} takes were`} recovered`, { label: 'See', onclick: () => { location.hash = '#/you/takes'; } }); }).catch(() => {});
+  (window as unknown as { __shell?: Shell }).__shell = shell;
+}
+
 function start() {
+  startShell();
+  window.removeEventListener('hashchange', route);
   window.addEventListener('hashchange', route);
   swap();
   void currentSet().then((s) => setAskSet(setLine(s))).catch(() => {});

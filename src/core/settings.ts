@@ -49,6 +49,14 @@ export interface Settings {
   uiSound: boolean;
   /** Fewer moving things, flat surfaces, no glow (Part B). Reduced-motion is honoured separately. */
   lowStimulation: boolean;
+  /** Focus mode: chrome slides away 3 s after the last touch on Play and in sessions (B3.5). */
+  focusMode: boolean;
+  /** Feedback detail and check-in preferences from onboarding step 4 (B6.9). */
+  feedback: 'short' | 'normal' | 'full';
+  askAfterTake: boolean;
+  usualTime: 'morning' | 'afternoon' | 'evening' | 'varies';
+  /** The check-in on Today: remembered as the default, shared with the planner from Stage 6. */
+  energy: 'low' | 'steady' | 'high';
   /** Result of the Timing test; null until it has been run. [T] */
   timing: TimingResult | null;
   /** Result of the Capability test ("What does my piano send?"). [T] */
@@ -81,6 +89,11 @@ export const DEFAULT_SETTINGS: Settings = {
   haptics: false,
   uiSound: false,
   lowStimulation: false,
+  focusMode: true,
+  feedback: 'normal',
+  askAfterTake: true,
+  usualTime: 'varies',
+  energy: 'steady',
   timing: null,
   capability: null,
 };
@@ -147,8 +160,11 @@ export function normaliseSettings(raw: unknown): Settings {
       if (/^\d{1,2}$/.test(k) && typeof v === 'string') s.levinePages[k] = v.slice(0, 12);
     }
   }
-  for (const k of ['onboarded', 'standMode', 'haptics', 'uiSound', 'lowStimulation'] as const) if (typeof r[k] === 'boolean') s[k] = r[k] as boolean;
+  for (const k of ['onboarded', 'standMode', 'haptics', 'uiSound', 'lowStimulation', 'focusMode', 'askAfterTake'] as const) if (typeof r[k] === 'boolean') s[k] = r[k] as boolean;
   if (typeof r.latencyMs === 'number' && Math.abs(r.latencyMs) <= 400) s.latencyMs = Math.round(r.latencyMs);
+  if (r.feedback === 'short' || r.feedback === 'normal' || r.feedback === 'full') s.feedback = r.feedback;
+  if (r.energy === 'low' || r.energy === 'steady' || r.energy === 'high') s.energy = r.energy;
+  if (r.usualTime === 'morning' || r.usualTime === 'afternoon' || r.usualTime === 'evening' || r.usualTime === 'varies') s.usualTime = r.usualTime;
   if (r.timing && typeof r.timing === 'object' && typeof (r.timing as TimingResult).floorMs === 'number') s.timing = r.timing as TimingResult;
   if (r.capability && typeof r.capability === 'object' && typeof (r.capability as CapabilityReport).seconds === 'number') s.capability = r.capability as CapabilityReport;
   if (Number.isInteger(r.woodshedUnit) && (r.woodshedUnit as number) >= 1 && (r.woodshedUnit as number) <= 10) s.woodshedUnit = r.woodshedUnit as number;

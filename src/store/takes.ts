@@ -24,6 +24,7 @@ async function write(take: Take, notes: Note[] | null): Promise<void> {
 
 export const takeSink: TakeSink = {
   saveOpen: (t) => write(t, null),
+  discard: (id) => deleteTake(id),
   async saveClosed(t, notes) {
     await write(t, notes);
     await enforceRetention();

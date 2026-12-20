@@ -14,6 +14,7 @@ import { Circle, FIFTHS } from '../ui/circle.ts';
 import { keyPc, type Key } from '../core/theory.ts';
 import { h, rafThrottle } from '../ui/dom.ts';
 import { Piano, type LitKey } from '../ui/piano.ts';
+import { playDock } from '../ui/dock.ts';
 import { TimingField } from '../ui/timingfield.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -75,7 +76,7 @@ export function mountLive(root: HTMLElement): () => void {
   const timeBody = h('div', { class: 'time-body' });
   const tempo = h('button', { class: 'chip tempo' });
   const beats = h('span', { class: 'beats' }, h('i'), h('i'), h('i'), h('i'));
-  const midiChip = h('a', { class: 'chip', href: '#/diagnostics' });
+  const midiChip = h('a', { class: 'chip', href: '#/drawer/diagnostics' });
   // The circle of fifths: where the last few roots sit, threaded in order.
   const circle = new Circle('small');
   const roots: Key[] = [];
@@ -93,6 +94,7 @@ export function mountLive(root: HTMLElement): () => void {
     drawTempo();
   });
 
+  const dock = playDock();
   root.append(
     h('div', { class: 'play' },
       h('header', { class: 'topbar' },
@@ -102,6 +104,7 @@ export function mountLive(root: HTMLElement): () => void {
         midiChip),
       h('section', { class: 'chordbox rise' }, symbol, alt, voicing, guides, lesson, prog),
       h('section', { class: 'keys rise' }, piano.svg),
+      dock.el,
       h('section', { class: 'timing rise' }, field.el),
       h('aside', { class: 'side rise' },
         h('div', { class: 'card move' }, h('span', { class: 'lbl' }, 'Voice leading'), moveBody),
@@ -241,7 +244,7 @@ export function mountLive(root: HTMLElement): () => void {
   drawKeys();
   drawTempo();
   drawTime();
-  return () => { offEar(); offApp(); offMidi(); clearInterval(beatTimer); clearInterval(statusTimer); };
+  return () => { dock.dispose(); offEar(); offApp(); offMidi(); clearInterval(beatTimer); clearInterval(statusTimer); };
 }
 
 function shortName(n: string): string {

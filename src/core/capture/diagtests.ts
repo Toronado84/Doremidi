@@ -25,18 +25,23 @@ export interface CapabilityReport {
   skips: string[];
 }
 
-export function analyseCapability(ev: Decoded[], ports: string[], seconds: number, at = Date.now()): CapabilityReport {
+/**
+ * `extra` carries what the stored events cannot: active sensing is counted, not stored, and clock
+ * is stored once a beat, so the test passes the raw tick times itself.
+ */
+export function analyseCapability(ev: Decoded[], ports: string[], seconds: number, at = Date.now(), extra: { activeSensing?: boolean; clockTicksMs?: number[] } = {}): CapabilityReport {
   const types: Record<string, number> = {};
   const vel = new Set<number>();
   const rel = new Set<number>();
   const sus = new Set<number>();
   const ch = new Set<number>();
-  const clockT: number[] = [];
+  const clockT: number[] = extra.clockTicksMs ? [...extra.clockTicksMs] : [];
   const ccs = new Set<number>();
   let noteOffs = 0;
-  let aft = false, bend = false, pc = false, as = false;
+  let aft = false, bend = false, pc = false;
+  const as = !!extra.activeSensing;
   for (const e of ev) {
-    types[typeName(e.type)] = (types[typeName(e.type)] ?? 0) + 1;
+    if (e.type !== 0xf8 || !extra.clockTicksMs) types[typeName(e.type)] = (types[typeName(e.type)] ?? 0) + 1;
     if (e.ch >= 0) ch.add(e.ch + 1);
     if (e.type === 0x90 && e.d2 > 0) vel.add(e.d2);
     else if (e.type === 0x80) { noteOffs++; rel.add(e.d2); }
@@ -44,9 +49,10 @@ export function analyseCapability(ev: Decoded[], ports: string[], seconds: numbe
     else if (e.type === 0xa0 || e.type === 0xd0) aft = true;
     else if (e.type === 0xe0) bend = true;
     else if (e.type === 0xc0) pc = true;
-    else if (e.type === 0xfe) as = true;
-    else if (e.type === 0xf8) clockT.push(e.t);
+    else if (e.type === 0xf8 && !extra.clockTicksMs) clockT.push(e.t);
   }
+  if (extra.clockTicksMs?.length) types[typeName(0xf8)] = extra.clockTicksMs.length;
+  if (as) types[typeName(0xfe)] = types[typeName(0xfe)] ?? 1;
   const v = [...vel].sort((a, b) => a - b);
   const realRel = [...rel].some((x) => x !== 0 && x !== 64) && rel.size > 1;
   const releaseVelocity = noteOffs === 0 ? 'none' : realRel ? 'real' : 'default';

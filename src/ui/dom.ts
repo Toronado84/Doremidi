@@ -43,8 +43,11 @@ export function rafThrottle(fn: () => void): () => void {
 
 export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function toast(msg: string) {
-  const t = h('div', { class: 'toast', role: 'status' }, msg);
+/** One toast at a time, at the top, 3 s, one line and one optional action (B5.5). */
+export function toast(msg: string, action?: { label: string; onclick: () => void }) {
+  document.querySelectorAll('.toast:not(.persist)').forEach((t) => t.remove());
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', {}, msg),
+    action ? h('button', { type: 'button', class: 'btn quiet', onclick: () => { action.onclick(); t.remove(); } }, action.label) : null);
   document.body.append(t);
   setTimeout(() => t.classList.add('out'), 2600);
   setTimeout(() => t.remove(), 3000);

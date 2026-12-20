@@ -14,6 +14,7 @@ import { getSet, lastSetBefore, latestPlan, latestReply, lessonInProgress, saveS
 import { hasBlock, type Plan } from '../core/blocks.ts';
 import { listSessions, loadMastery } from '../store/woodshed.ts';
 import { setAskSet } from '../ui/ask.ts';
+import { chip } from '../ui/kit/controls.ts';
 import { h } from '../ui/dom.ts';
 import { openImporter } from '../ui/importer.ts';
 import { lessonPlayer } from './lesson.ts';
@@ -64,7 +65,7 @@ export function mountToday(root: HTMLElement): () => void {
     const page = app.settings.levinePages[String(set.chapter)];
     const tiles = h('div', { class: 'tiles' },
       h('div', { class: 'thread', 'aria-hidden': 'true' }),
-      tile('Chapter', `Ch ${set.chapter}`, chap ? `${chap.title}${page ? ` · p.${page}` : ''}` : '', () => { location.hash = '#/woodshed'; }),
+      tile('Chapter', `Ch ${set.chapter}`, chap ? `${chap.title}${page ? ` · p.${page}` : ''}` : '', () => { location.hash = '#/library/course'; }),
       tile('Tune', set.tune?.title ?? '—', set.tune?.songId ? 'chart' : 'listen for the chunk', () => tuneSheet(set)),
       tile('Chunk', ch.name, numerals(ch).join(' | '), () => chunkSheet(m, set, () => void home())),
       tile('Phrase', set.phrase ? 'By ear' : '—', set.phrase ?? 'none yet', () => phraseSheet(set)),
@@ -73,38 +74,60 @@ export function mountToday(root: HTMLElement): () => void {
     // The thread: drawn once, left to right, behind the tiles.
     tiles.querySelector('.thread')!.innerHTML = '<svg viewBox="0 0 100 2" preserveAspectRatio="none"><line class="thread-line" x1="0" y1="1" x2="100" y2="1" pathLength="1"/></svg>';
 
-    // ---- start ----
-    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Session length' },
-      DAY_LENGTHS.map((v) => h('button', { 'aria-pressed': String(v === min), onclick: async () => { await app.updateSettings({ sessionMinutes: v }); void home(); } }, v === 2 ? '2 min' : `${v}`)));
+    // ---- check-in: energy and minutes, remembered as the defaults (B6.1) ----
+    const checkin = h('section', { class: 'checkin', 'aria-label': 'Check-in' },
+      h('div', { class: 'ci-row' }, h('span', { class: 'lbl' }, 'Energy'),
+        h('div', { class: 'ci-chips' }, (['low', 'steady', 'high'] as const).map((v) =>
+          chip(v[0].toUpperCase() + v.slice(1), { selected: app.settings.energy === v, onclick: async () => { await app.updateSettings({ energy: v }); void home(); } })))),
+      h('div', { class: 'ci-row' }, h('span', { class: 'lbl' }, 'Minutes'),
+        h('div', { class: 'ci-chips' }, DAY_LENGTHS.map((v) =>
+          chip(String(v), { selected: v === min, onclick: async () => { await app.updateSettings({ sessionMinutes: v }); void home(); } })))));
     const startBtn = h('button', { class: 'primary hero-start', onclick: () => start(m, set, day, lesson) },
-      h('span', {}, 'Start session'), h('span', { class: 'mono' }, `${min} min`));
+      h('span', {}, `Start ${min} min`), h('span', { class: 'mono' }, 'Five short blocks'));
     const blocks = h('ol', { class: 'blocks' }, day.segments.map((s) =>
       h('li', {}, h('span', { class: 'plan-min' }, `${s.minutes}′`), h('b', {}, SEGMENT_TITLE[s.kind]),
         h('span', {}, s.lesson ? `Lesson: ${s.lesson.title}, step ${s.lesson.step + 1}` : s.items.map((i) => i.drill.id === 'daily.play' ? `Daily Play · ${ch.name} in ${keyLabel(i.key)}` : `${i.drill.title} · ${i.chunk ? `${ch.name} ` : ''}${keyLabel(i.key)}`).join(', ')))),
       day.closeMinutes ? h('li', {}, h('span', { class: 'plan-min' }, `${day.closeMinutes}′`), h('b', {}, 'Close'), h('span', {}, 'Win · Fix · Try')) : '');
 
-    // ---- bottom: the coach's line, the key ring in small ----
+    // ---- the teacher's line: the last word, the plan, or the week's note ----
     const quiet = replyTry ?? (planNow ? planNow.focus : null) ?? set.note;
     const practised = new Set(days);
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${set.weekOf}T12:00:00`); d.setDate(d.getDate() + i); return dayOf(d); });
+    const last = [...practised].sort().at(-1);
+    const away = last ? Math.floor((Date.parse(dayOf(new Date())) - Date.parse(last)) / 86400000) : 0;
+    const teacherLine = away >= 3
+      ? 'Welcome back. Two minutes to start?'
+      : quiet || 'Nothing from Second Ears yet. Ask from any screen; paste the reply with Import.';
+
+    // ---- the Set: one row of five dots that opens to the five tiles in portrait ----
+    const setWrap = h('section', { class: 'set-wrap', 'data-open': '0' },
+      h('button', { type: 'button', class: 'set-toggle', 'aria-expanded': 'false', onclick: (e: Event) => {
+        const open = setWrap.dataset.open !== '1';
+        setWrap.dataset.open = open ? '1' : '0';
+        (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(open));
+      } },
+        h('span', { class: 'lbl' }, 'This week’s Set'),
+        h('span', { class: 'set-dots', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4].map(() => h('i', {}))),
+        h('span', { class: 'set-sum' }, `Ch ${set.chapter} · ${ch.name} · ${set.keys.map(keyLabel).join(' ')}`)),
+      tiles);
 
     root.replaceChildren(h('div', { class: 'today' },
       h('header', { class: 'today-head' },
-        h('div', {}, h('div', { class: 'eyebrow' }, `Week of ${fmtWeek(set.weekOf)}${set.source === 'coach' ? ' · from Second Ears' : ''}`), h('h1', {}, 'This week’s Set')),
+        h('div', {}, h('div', { class: 'eyebrow' }, `Week of ${fmtWeek(set.weekOf)}${set.source === 'coach' ? ' · from Second Ears' : ''}`),
+          h('p', { class: 'teacher-text teacher-line' }, teacherLine)),
         h('span', { class: 'spacer' }),
         h('button', { class: 'chip', onclick: () => openImporter('', (t) => t && void home()) }, 'Import')),
-      tiles,
-      h('section', { class: 'start-zone' }, startBtn, seg, blocks),
+      checkin,
+      h('section', { class: 'start-zone' }, startBtn, blocks),
+      setWrap,
       h('section', { class: 'today-foot' },
-        h('div', { class: 'quiet' },
-          h('span', { class: 'lbl' }, replyTry ? 'Last word from Second Ears' : planNow ? 'This week’s plan' : 'Note'),
-          h('p', {}, quiet || 'Nothing from Second Ears yet. Ask from any screen; paste the reply with Import.')),
+        h('div', { class: 'quiet' }, h('span', { class: 'lbl' }, 'The week'), h('p', {}, 'Days you played are filled in. No streaks.')),
         h('div', { class: 'foot-right' },
           miniRing(m, set),
           h('div', { class: 'weekdots', 'aria-label': 'Days practised this week' }, week.map((d) => h('i', { class: practised.has(d) ? 'on' : d === dayOf(new Date()) ? 'today' : '' }))))),
       h('nav', { class: 'today-links' },
-        h('a', { class: 'chip', href: '#/lessons' }, lesson ? `Lessons · ${lesson.lesson.title}` : 'Lessons'),
-        h('a', { class: 'chip', href: '#/woodshed' }, 'Course map')),
+        h('a', { class: 'chip', href: '#/library/lessons' }, lesson ? `Lessons · ${lesson.lesson.title}` : 'Lessons'),
+        h('a', { class: 'chip', href: '#/library/course' }, 'Course map')),
     ));
     void clipboardBanner(() => void home());
   };

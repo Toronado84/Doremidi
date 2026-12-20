@@ -1,5 +1,5 @@
-// Onboarding (Amendment 3): four skippable screens. Connect, calibrate, see
-// Resolve, choose the first Set. Shown once; Settings can run it again.
+// Onboarding (Amendment 3): five skippable screens. Connect, calibrate, see
+// Resolve, tell me how you like it, choose the first Set. Shown once; Settings can run it again.
 import { app } from '../app.ts';
 import { chunkById, CHUNKS } from '../core/chunks.ts';
 import { median } from '../core/mastery.ts';
@@ -8,6 +8,7 @@ import { band } from '../io/band.ts';
 import { pitchClass } from '../core/notes.ts';
 import { saveSet } from '../store/library.ts';
 import { h } from '../ui/dom.ts';
+import { segmented, toggle } from '../ui/kit/controls.ts';
 import { Piano } from '../ui/piano.ts';
 import { connectMidi } from './shared.ts';
 import { currentSet } from './today.ts';
@@ -16,7 +17,7 @@ import { keyLabel } from './woodshed.ts';
 export function mountOnboarding(root: HTMLElement, done: () => void): () => void {
   let i = 0;
   let cleanup: (() => void) | null = null;
-  const dots = h('div', { class: 'stepdots' }, [0, 1, 2, 3].map(() => h('i')));
+  const dots = h('div', { class: 'stepdots' }, [0, 1, 2, 3, 4].map(() => h('i')));
   const body = h('div', { class: 'ob-body' });
   const skip = h('button', { class: 'ghost', onclick: () => finish() }, 'Skip');
   const next = h('button', { class: 'primary', onclick: () => show(i + 1) }, 'Next');
@@ -35,11 +36,11 @@ export function mountOnboarding(root: HTMLElement, done: () => void): () => void
   const show = (n: number) => {
     cleanup?.();
     cleanup = null;
-    if (n > 3) { void finish(); return; }
+    if (n > 4) { void finish(); return; }
     i = n;
     [...dots.children].forEach((d, j) => (d.className = j < i ? 'done' : j === i ? 'now' : ''));
-    next.textContent = i === 3 ? 'Start' : 'Next';
-    const v: { el: HTMLElement; stop?: () => void } = [connect, calibrate, resolve, firstSet][i]();
+    next.textContent = i === 4 ? 'Start' : 'Next';
+    const v: { el: HTMLElement; stop?: () => void } = [connect, calibrate, resolve, prefs, firstSet][i]();
     body.replaceChildren(v.el);
     cleanup = v.stop ?? null;
   };
@@ -121,7 +122,20 @@ export function mountOnboarding(root: HTMLElement, done: () => void): () => void
       h('div', { class: 'row' }, h('button', { onclick: play }, 'Show me again'))), stop: off };
   };
 
-  // 4 · Choose the first Set
+  // 4 · Tell me how you like it (B6.9): how much to say, whether to ask, when you play.
+  const prefs = () => {
+    const s = app.settings;
+    return { el: h('section', { class: 'ob-card' },
+      h('h1', {}, 'Tell me how you like it'),
+      h('p', {}, 'You can change all of this later in Settings.'),
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'How much should I say after a take?'),
+        segmented([{ value: 'short', label: 'Short' }, { value: 'normal', label: 'Normal' }, { value: 'full', label: 'Full' }], s.feedback, (v) => void app.updateSettings({ feedback: v }), 'Feedback detail')),
+      toggle('Ask me a question after a take', 'What you felt can say what the numbers cannot.', s.askAfterTake, (b) => void app.updateSettings({ askAfterTake: b })),
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'When do you usually play?'),
+        segmented([{ value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'evening', label: 'Evening' }, { value: 'varies', label: 'Varies' }], s.usualTime, (v) => void app.updateSettings({ usualTime: v }), 'Time of day'))) };
+  };
+
+  // 5 · Choose the first Set
   const firstSet = () => {
     const box = h('div', { class: 'ob-set' }, h('p', { class: 'dim' }, 'Working out a Set…'));
     void currentSet().then((set) => {

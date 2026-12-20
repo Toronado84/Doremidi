@@ -44,6 +44,8 @@ export interface TakeSink {
   saveOpen(take: Take): Promise<void>;
   /** Called once when a take ends: the final take, plus its notes for the ledger. */
   saveClosed(take: Take, notes: Note[]): Promise<void>;
+  /** A take with nothing in it is not kept. */
+  discard(id: string): Promise<void>;
 }
 
 export const FLUSH_MS = 5000;
@@ -103,6 +105,15 @@ export class Recorder {
     if (!this.buf || !this.take || !this.dirty) return;
     this.dirty = false;
     await this.sink.saveOpen({ ...this.take, events: this.buf.snapshot(), durationMs: Math.round(this.buf.lastMs), status: 'open' });
+  }
+
+  /** Stop a take that holds no events: nothing is kept. Returns true when it was empty. */
+  async discardIfEmpty(): Promise<boolean> {
+    if (!this.buf || !this.take || this.buf.length > 0) return false;
+    const id = this.take.id;
+    this.buf = null; this.take = null;
+    await this.sink.discard(id);
+    return true;
   }
 
   async stop(endTs: number): Promise<Take | null> {

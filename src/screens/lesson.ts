@@ -370,13 +370,13 @@ export function mountLessons(root: HTMLElement, id: string | null): () => void {
         ? h('ul', { class: 'lessons' }, all.map((r) => {
           const done = !!r.finishedAt;
           const started = done || r.step > 0;
-          return h('li', { class: 'lesson-row' }, h('a', { class: 'card lesson-card', href: `#/lessons/${r.id}` },
+          return h('li', { class: 'lesson-row' }, h('a', { class: 'card lesson-card', href: `#/library/lessons/${r.id}` },
             h('span', { class: 'lbl' }, `${r.lesson.chapter} · ${r.lesson.minutes} min · ${keyLabel(r.lesson.key)}`),
             h('b', {}, r.lesson.title),
             h('span', { class: done ? 'teal mono' : 'dim mono' }, done ? 'Done' : r.step ? `Step ${r.step + 1} of ${r.lesson.steps.length}` : `${r.lesson.steps.length} steps · new`)),
             started ? h('button', { class: 'chip', 'aria-label': `Restart ${r.lesson.title}`, onclick: async () => {
               await setLessonStep(r.id, 0);
-              location.hash = `#/lessons/${r.id}`;
+              location.hash = `#/library/lessons/${r.id}`;
             } }, '↺ Restart') : '');
         }))
         : emptyState('No lessons yet. Ask Second Ears for one, then paste or share it here.'),
@@ -385,9 +385,9 @@ export function mountLessons(root: HTMLElement, id: string | null): () => void {
   const play = async (lid: string) => {
     const rec = await getLesson(lid);
     if (!alive) return;
-    if (!rec) { location.hash = '#/lessons'; return; }
+    if (!rec) { location.hash = '#/library/lessons'; return; }
     root.replaceChildren();
-    const p = lessonPlayer(rec, { onExit: () => { location.hash = '#/lessons'; } });
+    const p = lessonPlayer(rec, { onExit: () => { location.hash = '#/library/lessons'; } });
     root.append(p.el);
     stop = p.stop;
   };

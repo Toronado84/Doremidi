@@ -8,6 +8,8 @@ import { audio } from '../io/audio.ts';
 import { exportAll, importAll, validateExport } from '../store/db.ts';
 import { h, toast } from '../ui/dom.ts';
 import { connectMidi, setListen } from './shared.ts';
+import { toggle } from '../ui/kit/controls.ts';
+import { confirmSheet } from '../ui/kit/sheet.ts';
 
 const ROLE_LABELS: [keyof ChannelMap, string][] = [
   ['bass', 'Backing bass · T-8'],
@@ -26,17 +28,19 @@ export function mountSettings(root: HTMLElement): () => void {
 
   const render = () => {
     const s = app.settings;
+    const group = (name: string, id: string, ...kids: Node[]) =>
+      h('section', { class: 'sgroup', id: `g-${id}` }, h('h2', { class: 'sgroup-head' }, name), ...kids);
     body.replaceChildren(
-      inputsPanel(s),
-      channelsPanel(s),
-      playerPanel(s),
-      namingPanel(s),
-      sessionPanel(s),
-      lookPanel(s),
-      dataPanel(),
-      panel('Troubleshooting',
-        h('p', {}, 'Ports, clock, audio levels and a raw MIDI log, for when something is not getting through.'),
-        h('a', { class: 'btn', href: '#/diagnostics' }, 'Open diagnostics →')),
+      group('Input', 'input', inputsPanel(s), channelsPanel(s), playerPanel(s),
+        panel('Timing and what the piano sends', h('p', {}, 'The jitter floor for this phone and cable, and what this piano does and does not send.'),
+          h('a', { class: 'btn secondary', href: '#/drawer/diagnostics' }, 'Open the tests →'))),
+      group('Feel', 'feel', feelPanel(s), namingPanel(s)),
+      group('Teacher', 'teacher', sessionPanel(s), teacherPanel(s)),
+      group('Display', 'display', displayPanel(s)),
+      group('Data', 'data', h('section', { class: 'panel' }, h('span', { class: 'lbl' }, 'Your data'),
+        h('p', {}, 'Export, import, storage and how long raw takes are kept.'), h('a', { class: 'btn secondary', href: '#/drawer/data' }, 'Open data →'))),
+      group('About', 'about', panel('Second Ear', h('p', { class: 'dim mono' }, `Build ${__BUILD__}`),
+        h('p', {}, 'Listen-only: this app never sends MIDI. It makes no network calls after the first load.'))),
     );
   };
   const off = app.onSettings(render);
@@ -170,25 +174,43 @@ function sessionPanel(s: Settings) {
   );
 }
 
-function lookPanel(s: Settings) {
-  const onOff = (v: boolean, set: (b: boolean) => void) => seg(v ? 'on' : 'off', [['off', 'Off'], ['on', 'On']], (x) => set(x === 'on'));
-  return panel('Stand and feel',
-    field('Stand mode', onOff(s.standMode, (b) => void app.updateSettings({ standMode: b })), 'Bigger type, fewer elements, screen kept on. Turn the brightness up when the phone sits on the piano stand.'),
-    field('Haptics', onOff(s.haptics, (b) => void app.updateSettings({ haptics: b })), 'A short tick when a chord resolves.'),
-    field('UI sound', onOff(s.uiSound, (b) => void app.updateSettings({ uiSound: b })), 'A soft two-note resolve in the session key.'),
+function feelPanel(s: Settings) {
+  return panel('Feel',
+    toggle('Haptics', 'A short tick on slider detents, when a chord resolves and when the bottom bar changes.', s.haptics, (b) => void app.updateSettings({ haptics: b })),
+    toggle('UI sound', 'A soft two-note resolve in the session key.', s.uiSound, (b) => void app.updateSettings({ uiSound: b })),
     field('Timing offset', h('div', { class: 'row' },
       h('span', { class: 'mono paper' }, `${s.latencyMs >= 0 ? '+' : ''}${s.latencyMs} ms`),
-      h('button', { onclick: () => { void app.updateSettings({ onboarded: false }).then(() => location.reload()); } }, 'Calibrate again')),
+      h('button', { class: 'btn secondary', onclick: () => { void app.updateSettings({ onboarded: false }).then(() => location.reload()); } }, 'Calibrate again')),
       'From tapping along in the welcome screens. Calibrate again reopens them.'),
-    field('Coach formats', h('button', { onclick: async () => {
-      const { coachFormats } = await import('../core/formats.ts');
-      try { await navigator.clipboard.writeText(coachFormats()); toast('Formats copied: paste them into the Second Ears instructions'); }
-      catch { toast('Copy failed'); }
-    } }, 'Copy block formats'), 'Every block the app reads, with the skill, drill and chunk IDs. Paste into the Project instructions when they change.'),
   );
 }
 
-function dataPanel() {
+function teacherPanel(s: Settings) {
+  return panel('Feedback',
+    field('Feedback detail', seg(s.feedback, [['short', 'Short'], ['normal', 'Normal'], ['full', 'Full']], (v) => void app.updateSettings({ feedback: v })), 'How much the teacher says after a take. Used from Stage 5.'),
+    toggle('Ask me after a take', 'A question or two about what you felt, so the numbers have company.', s.askAfterTake, (b) => void app.updateSettings({ askAfterTake: b })),
+    field('Time of day you usually play', seg(s.usualTime, [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['varies', 'Varies']], (v) => void app.updateSettings({ usualTime: v }))),
+    field('Raw takes', h('span', { class: 'dim' }, 'Kept for 90 days or the last 200 takes, whichever is longer, up to 40 MB. Summaries are kept for good.')),
+  );
+}
+
+function displayPanel(s: Settings) {
+  return panel('Display',
+    toggle('Focus mode', 'Bars slide away three seconds after your last touch on Play and in sessions.', s.focusMode, (b) => void app.updateSettings({ focusMode: b })),
+    toggle('Stand mode', 'Bigger type, fewer elements, screen kept on. Turn the brightness up when the phone sits on the piano stand.', s.standMode, (b) => void app.updateSettings({ standMode: b })),
+    toggle('Low-stimulation mode', 'Grain off, glow reduced to a thin ring, motion to fades, haptics and sound off, Focus off.', s.lowStimulation, (b) => void app.updateSettings(b ? { lowStimulation: true, haptics: false, uiSound: false, focusMode: false } : { lowStimulation: false })),
+    h('p', { class: 'hint' }, 'Text size follows your phone’s setting, up to 130%.'),
+    field('Coach formats', h('button', { class: 'btn secondary', onclick: copyFormats }, 'Copy block formats'), 'Every block the app reads, with the skill, drill and chunk IDs. Paste into the Project instructions when they change.'),
+  );
+}
+
+export async function copyFormats() {
+  const { coachFormats } = await import('../core/formats.ts');
+  try { await navigator.clipboard.writeText(coachFormats()); toast('Formats copied: paste them into the Second Ears instructions'); }
+  catch { toast('Copy failed'); }
+}
+
+export function dataPanel() {
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
@@ -197,10 +219,11 @@ function dataPanel() {
     try {
       const parsed = validateExport(JSON.parse(await f.text()));
       const when = new Date(parsed.exportedAt).toLocaleString();
-      if (!confirm(`Replace everything on this phone with the file from ${when}? This phone keeps its own MIDI and audio input choices.`)) return;
-      await importAll(parsed);
-      toast('Imported. Reloading');
-      setTimeout(() => location.reload(), 800);
+      confirmSheet({
+        title: 'Replace everything on this phone', line: `Everything here is replaced with the file from ${when}. This phone keeps its own MIDI and audio input choices. Scans and audio recordings are never in a file, so they stay.`,
+        confirmLabel: 'Replace', cancelLabel: 'Keep what I have', destructive: true,
+        onConfirm: async () => { await importAll(parsed); toast('Imported. Reloading'); setTimeout(() => location.reload(), 800); },
+      });
     } catch (err) {
       toast(err instanceof SyntaxError ? 'That file is not valid JSON' : (err as Error).message);
     }
@@ -208,8 +231,8 @@ function dataPanel() {
   return panel('Your data',
     h('p', {}, 'Move progress between the two phones: export here, import on the other phone.'),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', onclick: () => void doExport() }, 'Export JSON'),
-      h('button', { onclick: () => file.click() }, 'Import JSON'),
+      h('button', { class: 'btn primary', onclick: () => void doExport() }, 'Export JSON'),
+      h('button', { class: 'btn secondary', onclick: () => file.click() }, 'Import JSON'),
       file),
     h('p', { class: 'dim mono' }, `Build ${__BUILD__}`),
   );

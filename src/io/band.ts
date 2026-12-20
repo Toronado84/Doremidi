@@ -130,6 +130,27 @@ class Band {
     return end * 1000;
   }
 
+  /**
+   * Hear a recorded take back (spec M9): every note at its own time, velocity and its
+   * sounding length (so the pedal is heard). A piano-like voice, Web Audio only; never MIDI.
+   * Returns the length in ms. `from` starts part-way in (ms); `rate` 0.5 is half speed.
+   */
+  playTake(notes: { note: number; at: number; dur: number; vel: number }[], opts: { rate?: number; from?: number } = {}): number {
+    const c = this.ensure();
+    this.stop();
+    const rate = opts.rate ?? 1, from = opts.from ?? 0;
+    const t0 = c.currentTime + 0.08;
+    let end = 0;
+    for (const n of notes) {
+      if (n.at + n.dur < from) continue;
+      const at = Math.max(0, n.at - from) / 1000 / rate;
+      const dur = Math.max(0.12, (n.at + n.dur - Math.max(n.at, from)) / 1000 / rate);
+      this.keys([n.note], t0 + at, Math.min(dur, 12), 0.06 + (n.vel / 127) * 0.3);
+      end = Math.max(end, at + dur);
+    }
+    return end * 1000;
+  }
+
   /** One block chord, for "Listen" and target previews. */
   chord(notes: number[], seconds = 1.4): void {
     const c = this.ensure();

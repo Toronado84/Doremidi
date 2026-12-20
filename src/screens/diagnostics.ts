@@ -8,6 +8,7 @@ import { batteryReport } from '../io/battery.ts';
 import { midi, type MidiStatus } from '../io/midi.ts';
 import { setWakeLock, wakeLockOn, wakeLockSupported, onWakeLock } from '../io/wakelock.ts';
 import { fpsMeter } from '../ui/fps.ts';
+import { capabilityPanel, timingPanel } from '../ui/diagtests.ts';
 import { h, rafThrottle, toast } from '../ui/dom.ts';
 import { connectMidi, setListen, startAudio } from './shared.ts';
 
@@ -208,16 +209,21 @@ export function mountDiagnostics(root: HTMLElement): () => void {
 
   const fps = fpsMeter();
   cleanups.push(() => fps.stop());
+  const capTest = capabilityPanel();
+  const timeTest = timingPanel();
+  cleanups.push(capTest.dispose, timeTest.dispose);
   const copyBtn = h('button', { onclick: () => void copyReport() }, 'Copy report');
   const clearBtn = h('button', { onclick: () => app.clearLog() }, 'Clear logs');
 
   root.append(
     h('header', { class: 'page-head' },
-      h('a', { class: 'back', href: '#/settings' }, '← Settings'),
+      h('a', { class: 'back', href: '#/drawer/settings' }, '← Settings'),
       h('div', { class: 'eyebrow' }, 'Diagnostics'), h('h1', {}, 'What the phone hears')),
     h('div', { class: 'grid diag' },
       h('div', { class: 'col' },
         h('section', { class: 'panel rise' }, h('span', { class: 'lbl' }, 'MIDI input'), portBody),
+        timeTest.el,
+        capTest.el,
         h('section', { class: 'panel rise' },
           h('span', { class: 'lbl' }, 'Clock · 24 PPQN'), bpm, clockInfo),
         h('section', { class: 'panel rise' },
@@ -268,7 +274,7 @@ async function copyReport() {
   const r = audio.report;
   const pcs = app.pcLog.slice(0, 10).map((p) => `  CH ${p.ch} PC ${p.program} (${p.role})`).join('\n') || '  none';
   const text = [
-    `Second Ear · Stage 0 diagnostics · ${new Date().toISOString()}`,
+    `Second Ear · diagnostics · ${new Date().toISOString()}`,
     `Build: ${__BUILD__}`,
     `Device: ${navigator.userAgent}`,
     `Screen: ${screen.width}x${screen.height} @${devicePixelRatio} · installed: ${matchMedia('(display-mode: standalone)').matches}`,
