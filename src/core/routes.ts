@@ -28,7 +28,7 @@ const SUBS: Record<string, readonly string[]> = {
   today: [],
   play: ['free', 'drill', 'piece', 'loop'],
   library: ['pieces', 'tunes', 'lessons', 'chunks', 'course'],
-  you: ['tendencies', 'skills', 'takes', 'goals', 'notebook'],
+  you: ['tendencies', 'skills', 'takes', 'goals', 'notebook', 'learning', 'calendar', 'notes', 'compare'],
   drawer: ['settings', 'diagnostics', 'import', 'data', 'kit'],
   take: [],
 };

@@ -9,6 +9,7 @@ import { h, toast } from '../ui/dom.ts';
 import { button, chip, emptyState } from '../ui/kit/controls.ts';
 import { confirmSheet } from '../ui/kit/sheet.ts';
 import { fmtDur, fmtWhen } from './takes.ts';
+import { toMidiFile } from '../core/capture/midifile.ts';
 import { loadDebriefInputs } from '../store/analysis.ts';
 import { debriefCard } from '../ui/debrief.ts';
 
@@ -89,6 +90,7 @@ export function mountTake(root: HTMLElement, id: string | null): () => void {
       ...(debriefEl && inputs ? [] : [h('div', { class: 'row' }, hearBtn, halfBtn)]),
       h('details', { class: 'card' }, h('summary', {}, h('span', { class: 'lbl' }, 'Take details')), facts),
       raw,
+      h('div', { class: 'row' }, button('Share as .mid', { kind: 'secondary', disabled: !take.events.length, onclick: () => void shareMid(take) })),
       h('div', { class: 'row' }, button('Delete this take', { kind: 'secondary', destructive: true, onclick: () => confirmSheet({
         title: 'Delete this take', line: 'This removes the take, its raw events and its summary from this phone. The note ledger keeps what it already counted.', confirmLabel: 'Delete', cancelLabel: 'Keep it', destructive: true,
         onConfirm: async () => { await deleteTake(take.id); toast('Take deleted'); location.hash = '#/you/takes'; },
@@ -96,6 +98,19 @@ export function mountTake(root: HTMLElement, id: string | null): () => void {
     );
   })();
   return () => { alive = false; band.stop(); clearTimeout(stopTimer); };
+}
+
+/** M9: a Standard MIDI File of what was played. Shared only on this tap. */
+async function shareMid(take: NonNullable<Awaited<ReturnType<typeof getTake>>>) {
+  const bytes = toMidiFile(take.events, take.durationMs, take.tempo);
+  const name = `second-ear-${new Date(take.startedAt).toISOString().slice(0, 10)}-${take.id.slice(-4)}.mid`;
+  const file = new File([bytes as BlobPart], name, { type: 'audio/midi' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if ((e as Error).name === 'AbortError') return; }
+  const a = h('a', { href: URL.createObjectURL(file), download: name });
+  document.body.append(a); a.click(); a.remove();
+  toast(`Saved ${name}`);
 }
 
 function velRange(hist: number[]): string {

@@ -17,6 +17,19 @@ import { setAskSet } from '../ui/ask.ts';
 import { chip } from '../ui/kit/controls.ts';
 import { h } from '../ui/dom.ts';
 import { openImporter } from '../ui/importer.ts';
+import { addNotebook, activeGoal, allAnalyses, listInterventions, listNotebook, listTendencies, openHomework } from '../store/student.ts';
+import { currentMilestone, daysAway, homeworkFor, needsReentry, type Goal, type NoteEntry } from '../core/student.ts';
+import { buildDebrief } from '../core/teacher/debrief.ts';
+import { weekPacket } from '../core/teacher/weekblock.ts';
+import { buildProfile } from '../core/teacher/profile.ts';
+import type { Tendency } from '../core/teacher/tendencies.ts';
+import type { Intervention } from '../core/teacher/ledger.ts';
+import type { Analysis } from '../core/teacher/types.ts';
+import { ladderTempo } from '../core/session.ts';
+import { sendToClaude } from '../ui/sendclaude.ts';
+import { openSheet } from '../ui/kit/sheet.ts';
+import { button } from '../ui/kit/controls.ts';
+import { noteCard } from './student.ts';
 import { lessonPlayer } from './lesson.ts';
 import { keyLabel, runSession } from './woodshed.ts';
 
@@ -45,17 +58,75 @@ export function mountToday(root: HTMLElement): () => void {
     stop?.(); stop = null;
     const m = await loadMastery();
     const set = await currentSet(m);
-    const [lesson, reply, plan, sessions] = await Promise.all([lessonInProgress(), latestReply(), latestPlan(), listSessions()]);
+    const [lesson, reply, plan, sessions, tendencies, ledger, goal, homework, notes, analyses] = await Promise.all([lessonInProgress(), latestReply(), latestPlan(), listSessions(), listTendencies(), listInterventions(), activeGoal(), openHomework(), listNotebook(), allAnalyses()]);
     if (!alive) return;
     setAskSet(setLine(set));
-    draw(m, set, lesson, reply?.data.try ?? null, plan?.data ?? null, sessions.map((s) => s.date));
+    draw(m, set, lesson, reply?.data.try ?? null, plan?.data ?? null, sessions.map((s) => s.date), lastStudent = { tendencies, ledger, goal, homework, notes, analyses, minutes: sessions.reduce((a, s) => a + (s.playedMs / 60000), 0) });
   };
 
-  const draw = (m: MasteryMap, set: WeekSet, lesson: LessonRecord | null, replyTry: string | null, plan: Plan | null, days: string[]) => {
-    const min = app.settings.sessionMinutes;
+  interface Student { tendencies: Tendency[]; ledger: Intervention[]; goal: Goal | null; homework: NoteEntry | null; notes: NoteEntry[]; analyses: Analysis[]; minutes: number }
+  let full = false;
+
+  /** A7.7: every 7 days, "Weekly lesson ready" builds the WEEK packet; Alex adds up to three questions and taps Send. */
+  const weeklyCard = (st: Student, set: WeekSet): HTMLElement | null => {
+    const now = Date.now();
+    const recent = st.analyses.filter((a) => a.startedAt >= now - 7 * 86400000);
+    if (now - app.settings.weekSentAt < 7 * 86400000 || !recent.length) return null;
+    return h('section', { class: 'card today-card' }, h('span', { class: 'lbl' }, 'Weekly lesson ready'),
+      h('p', {}, `${recent.length} ${recent.length === 1 ? 'take' : 'takes'} this week. Send the week to Second Ears for your lesson.`),
+      h('div', { class: 'row' }, button('Send to Second Ears', { kind: 'secondary', onclick: () => weekSheet(st, set) })));
+  };
+  const weekSheet = (st: Student, set: WeekSet) => {
+    const qs = [0, 1, 2].map((i) => h('input', { type: 'text', maxlength: 200, class: 'text-input', 'aria-label': `Question ${i + 1}, optional`, placeholder: i === 0 ? 'What should I work on next?' : 'Optional' }) as HTMLInputElement);
+    let sheet: { close(): void } | null = null;
+    sheet = openSheet({ title: 'Your weekly lesson', eyebrow: 'Up to three questions', detent: 'full', body: [
+      h('p', { class: 'hint' }, 'The week goes to Second Ears only when you tap Send. Nothing else leaves the phone.'), ...qs,
+      h('div', { class: 'row' }, button('Send', { kind: 'primary', onclick: async () => {
+        const profile = buildProfile(st.analyses, st.ledger);
+        const text = weekPacket({ now: Date.now(), analyses: st.analyses, tendencies: st.tendencies, interventions: st.ledger, profile, goal: st.goal, set: setLine(set), questions: qs.map((q) => q.value).filter((q) => q.trim()), minutes: st.minutes, sessions: new Set(st.analyses.filter((a) => a.startedAt >= Date.now() - 7 * 86400000).map((a) => dayOf(new Date(a.startedAt)))).size });
+        sheet?.close();
+        await app.updateSettings({ weekSentAt: Date.now() });
+        await sendToClaude(text);
+        void home();
+      } }))] });
+  };
+
+  /** B6.1: the last debrief in two lines, Win and Fix. */
+  const lastDebrief = (st: Student): HTMLElement | null => {
+    const a = [...st.analyses].sort((x, y) => y.startedAt - x.startedAt)[0];
+    if (!a) return null;
+    const d = buildDebrief(a, { history: [], answered: [] });
+    const first = (t: string) => t.split(/(?<=\.)\s/)[0];
+    return h('a', { class: 'card today-card', href: `#/take/${encodeURIComponent(a.takeId)}` }, h('span', { class: 'lbl' }, 'Last debrief'),
+      d.win[0] ? h('p', {}, h('b', {}, 'Win '), first(d.win[0].text)) : null, d.hasFix && d.fix[0] ? h('p', {}, h('b', {}, 'Fix '), first(d.fix[0].text)) : null);
+  };
+
+  /** A7.6: a session ends with homework, one sentence and one exercise, kept in the notebook. */
+  const makeHomework = async (set: WeekSet, m: MasteryMap, st: Student | null) => {
+    const today = dayOf(new Date());
+    if (!st) return;
+    if ((await listSessions()).every((s) => s.date !== today)) return;
+    const id = `hw-${today}`;
+    if (st.notes.some((n) => n.id === id)) return;
+    const tendencies = await listTendencies(), ledger = await listInterventions();
+    const ch = chunkById(set.chunk)!;
+    const top = tendencies.filter((t) => t.status !== 'resolved' && t.scope.key).sort((a, b) => b.n - a.n)[0] ?? null;
+    const key = (top?.scope.key ?? set.keys[0]) as Key;
+    const chunk = top?.scope.refId.startsWith('chunk:') ? top.scope.refId.slice(6) : set.chunk;
+    const tempo = ladderTempo(get(m, `chunk:${chunk}`, key).box);
+    const hw = homeworkFor(top, ledger, { chunkId: set.chunk, key, tempo, chunkName: ch.name });
+    hw.launch.tempo = Math.round((tempo * hw.launch.speedPct) / 100);
+    await addNotebook({ id, at: Date.now(), kind: 'homework', title: 'Homework', body: hw.text, launch: hw.launch });
+  };
+  let lastStudent: Student | null = null;
+
+  const draw = (m: MasteryMap, set: WeekSet, lesson: LessonRecord | null, replyTry: string | null, plan: Plan | null, days: string[], st: Student) => {
+    const away0 = daysAway([...days].sort().at(-1), dayOf(new Date()));
+    const reentry = needsReentry(away0) && !full;
+    const min = reentry ? 2 : app.settings.sessionMinutes;
     const ch = chunkById(set.chunk)!;
     const planNow = plan && plan.week_of === set.weekOf ? plan : null;
-    const day = buildDay(m, set, min, { lesson: lesson ? { id: lesson.id, title: lesson.lesson.title, step: lesson.step } : null, plan: planNow });
+    const day = buildDay(m, set, min, { lesson: lesson ? { id: lesson.id, title: lesson.lesson.title, step: lesson.step } : null, plan: planNow, tendencies: st.tendencies, ledger: st.ledger, goal: st.goal });
 
     // ---- the Set, five tiles on a thread ----
     const tile = (label: string, value: string, sub: string, open: () => void, focus = false) =>
@@ -94,9 +165,13 @@ export function mountToday(root: HTMLElement): () => void {
     const practised = new Set(days);
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${set.weekOf}T12:00:00`); d.setDate(d.getDate() + i); return dayOf(d); });
     const last = [...practised].sort().at(-1);
-    const away = last ? Math.floor((Date.parse(dayOf(new Date())) - Date.parse(last)) / 86400000) : 0;
-    const teacherLine = away >= 3
+    void last;
+    const fresh = st.notes.find((n) => n.kind === 'claude' && Date.now() - n.at < 7 * 86400000);
+    const ms = st.goal ? currentMilestone(st.goal) : null;
+    const teacherLine = reentry
       ? 'Welcome back. Two minutes to start?'
+      : fresh ? `From Second Ears: ${fresh.title}.`
+      : st.goal ? `Towards “${st.goal.text}”${ms ? `: ${ms.text}` : ''}.`
       : quiet || 'Nothing from Second Ears yet. Ask from any screen; paste the reply with Import.';
 
     // ---- the Set: one row of five dots that opens to the five tiles in portrait ----
@@ -117,9 +192,12 @@ export function mountToday(root: HTMLElement): () => void {
           h('p', { class: 'teacher-text teacher-line' }, teacherLine)),
         h('span', { class: 'spacer' }),
         h('button', { class: 'chip', onclick: () => openImporter('', (t) => t && void home()) }, 'Import')),
-      checkin,
-      h('section', { class: 'start-zone' }, startBtn, blocks),
+      reentry ? null : checkin,
+      h('section', { class: 'start-zone' }, startBtn, blocks, reentry ? button(`Full ${app.settings.sessionMinutes} min instead`, { kind: 'quiet', onclick: () => { full = true; void home(); } }) : null),
+      st.homework ? noteCard(st.homework, () => void home()) : null,
       setWrap,
+      weeklyCard(st, set),
+      lastDebrief(st),
       h('section', { class: 'today-foot' },
         h('div', { class: 'quiet' }, h('span', { class: 'lbl' }, 'The week'), h('p', {}, 'Days you played are filled in. No streaks.')),
         h('div', { class: 'foot-right' },
@@ -137,7 +215,7 @@ export function mountToday(root: HTMLElement): () => void {
     root.replaceChildren();
     document.body.dataset.session = '1';
     const ch = chunkById(set.chunk)!;
-    stop = runSession(root, plan, m, () => { delete document.body.dataset.session; void home(); }, {
+    stop = runSession(root, plan, m, () => { delete document.body.dataset.session; void makeHomework(set, m, lastStudent).finally(() => void home()); }, {
       label: `${ch.name} · ${set.keys.map(keyLabel).join(' ')}`,
       lesson: lesson ? (ref, done, track) => lessonPlayer({ ...lesson, step: ref.step }, { embedded: true, onExit: done, track }) : undefined,
       nextHint: () => `Tomorrow: the same Set. ${ch.name} in ${set.keys.map(keyLabel).join(' and ')}, a notch faster when it lands.`,

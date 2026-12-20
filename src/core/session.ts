@@ -6,6 +6,9 @@ import { get, targetMs, type Change, type MasteryMap } from './mastery.ts';
 import { KEY_ORDER, type Key } from './theory.ts';
 import type { WeekSet } from './set.ts';
 import { drillById, type LoopGoal } from './course.ts';
+import { dueProbes, isOpen, type Tendency } from './teacher/tendencies.ts';
+import { bestFor, type Intervention, type InterventionType } from './teacher/ledger.ts';
+import type { Goal } from './student.ts';
 
 export type SegmentKind = 'warmup' | 'new' | 'learn' | 'language' | 'play';
 export interface PlanItem {
@@ -16,13 +19,18 @@ export interface PlanItem {
   record?: boolean;
   /** Share of the target tempo this loop is played at, when it is a slowed Try. */
   speedPct?: number;
+  /** A7.6: this item works on a tendency, or re-checks a resolved one. */
+  tendencyId?: string;
+  retention?: boolean;
+  /** The ledger type of this try, when it is one. */
+  intervention?: InterventionType;
 }
 export interface Segment {
   kind: SegmentKind; minutes: number; items: PlanItem[];
   /** Learn from a lesson instead: play its steps from `step`. */
   lesson?: { id: string; title: string; step: number };
 }
-export interface SessionPlan { unit: number; minutes: number; segments: Segment[]; closeMinutes?: number; weekOf?: string }
+export interface SessionPlan { unit: number; minutes: number; segments: Segment[]; closeMinutes?: number; weekOf?: string; /** The goal this day serves, in his words. */ goal?: string }
 
 const SPLIT: Record<number, [number, number, number]> = { 10: [2, 5, 3], 20: [5, 10, 5], 30: [7, 15, 8] };
 export const SEGMENT_TITLE: Record<SegmentKind, string> = { warmup: 'Warm-up', new: 'New', learn: 'Learn', language: 'Language', play: 'Play' };
@@ -117,6 +125,11 @@ export interface DayOptions {
   lesson?: { id: string; title: string; step: number } | null;
   /** The coach's PLAN, used when its week matches the Set's. */
   plan?: { week_of: string; warmup: { skill: string; key: Key }[]; drills: { id: string; keys: Key[]; tempo: number }[] } | null;
+  /** A7.6: what the student model knows. */
+  tendencies?: Tendency[];
+  ledger?: Intervention[];
+  goal?: Goal | null;
+  now?: number;
 }
 
 function goalSkill(unit: Unit, goal: LoopGoal): Skill | null {
@@ -133,6 +146,8 @@ export function buildDay(m: MasteryMap, set: WeekSet, minutes: number, opts: Day
   const chunkBox = (k: Key) => get(m, `chunk:${set.chunk}`, k).box;
   const plan = opts.plan && opts.plan.week_of === set.weekOf ? opts.plan : null;
   const segments: Segment[] = [];
+  const top = [...(opts.tendencies ?? [])].filter((t) => isOpen(t) && t.scope.refId.startsWith('chunk:') && t.scope.key)
+    .sort((a, b) => Number(a.status === 'improving') - Number(b.status === 'improving') || b.n - a.n || b.lastSeen - a.lastSeen)[0];
 
   // Warm-up: the four qualities in this week's keys, then two spaced reviews.
   const q = unit.skills[0].drills[0].kind === 'build' ? unit.skills[0] : COURSE[0].skills[0];
@@ -152,6 +167,13 @@ export function buildDay(m: MasteryMap, set: WeekSet, minutes: number, opts: Day
           .map(({ s, k }) => item(s, k, m));
     warm.push(...review.slice(0, 2));
   }
+  // A7.6: one resolved tendency that is due its retention check (3, 10, then 30 days) joins the warm-up.
+  const loopSkill = goalSkill(unit, PLAY_GOAL[unit.n] ?? 'land-3-7');
+  const due = dueProbes(opts.tendencies ?? [], opts.now ?? Date.now()).find((t) => t.scope.refId.startsWith('chunk:') && t.scope.key);
+  if (minutes > 2 && due && loopSkill) {
+    const base = item(loopSkill, due.scope.key as Key, m);
+    warm.push({ ...base, tempo: Math.round(base.tempo * 0.9), chunk: due.scope.refId.slice(6), speedPct: 90, record: false, tendencyId: due.id, retention: true });
+  }
   segments.push({ kind: 'warmup', minutes: w, items: warm });
 
   // Learn: the lesson in progress, else the newest open chord skill in this week's keys.
@@ -166,6 +188,13 @@ export function buildDay(m: MasteryMap, set: WeekSet, minutes: number, opts: Day
         const s = unit.skills.find((x) => x.id === drill!.skill) ?? q;
         const keys = d.keys.length ? d.keys.slice(0, 2) : [k0, k1];
         segments.push({ kind: 'learn', minutes: l, items: keys.map((k) => ({ ...item(s, k, m), tempo: d.tempo })) });
+      } else if (top && loopSkill) {
+        // The top open tendency's drill, with the kind of try that has worked for him (A7.2).
+        const type = bestFor(opts.ledger ?? [], top.metric);
+        const pct = type === 'slow-down' || type === null ? 70 : 80;
+        const key = top.scope.key as Key;
+        const base = item(loopSkill, key, m);
+        segments.push({ kind: 'learn', minutes: l, items: [{ ...base, tempo: Math.round((base.tempo * pct) / 100), chunk: top.scope.refId.slice(6), speedPct: pct, record: false, tendencyId: top.id, intervention: type ?? 'slow-down' }] });
       } else {
         const open = openSkills(chordSkills(unit), m);
         const s = open[open.length - 1];
@@ -188,7 +217,7 @@ export function buildDay(m: MasteryMap, set: WeekSet, minutes: number, opts: Day
     if (s) segments.push({ kind: 'play', minutes: p, items: [{ ...item(s, k1, m), chunk: set.chunk, tempo: ladderTempo(chunkBox(k1)) }] });
   }
 
-  return { unit: unit.n, minutes, segments, closeMinutes: c, weekOf: set.weekOf };
+  return { unit: unit.n, minutes, segments, closeMinutes: c, weekOf: set.weekOf, goal: opts.goal?.text };
 }
 
 // ---------- Close: Win, Fix, Try next ----------

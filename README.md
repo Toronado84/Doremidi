@@ -4,7 +4,7 @@ A personal practice and composition coach that listens to a piano and synth rig 
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 5** (Teacher v1: every loop take is measured, diagnosed and debriefed on the phone). Stage 6 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 6** (Student: the app remembers what keeps showing up, what has worked for you, your goal and a notebook). Stage 7 has not started. The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -127,6 +127,42 @@ The **Copy report** button on Diagnostics copies a plain-text summary (ports, cl
 
 ## Changelog
 
+### Stage 6 · Student (20 Dec 2026)
+
+Built to Master Spec v5, Part C Stage 6 only. Stage 7 (pieces, scanning, VexFlow) has not been started.
+
+- **Tendencies** (`core/teacher/tendencies.ts`, derived from the kept analyses every time a take closes, stored in `tendencies`): the same finding on the same loop in 3 or more takes. Open, improving (trend measured over the last five), resolved (3 clean takes in a row), and open again if it returns. A resolved one is re-checked in a later warm-up after 3, then 10, then 30 days.
+- **Intervention ledger** (`core/teacher/ledger.ts`, `interventions`): Start on a debrief's Try, or the planner's Learn block, logs `{tendencyId, type, startedAt}`. With two later takes of the same loop, `effect` is the fall in the target metric over the pooled spread. "Works for you" is effect 0.5 or more in at least 3 trials. The planner prefers what works; fixability in priority reads the ledger.
+- **Learning profile** (You → Learning): tempo-step ladder (after 3 speed-ups that kept the timing), session length and time of day (only after 8 sessions, and 3 in each time-of-day bucket compared), which tries measurably helped, the perception check. Each line says what it is missing.
+- **Goals** (You → Goals): one or two in his words, worked back to a milestone a week; the Today line refers to the goal. **Notebook** (You → Notebook): dated lines from the engine (noticed, improving, resolved, back again), Claude NOTE blocks, and homework.
+- **Planner** (`buildDay`): Warm-up gains one due retention probe; Learn takes the top open tendency, slowed, with the kind of try that works for him (the coach's PLAN and a lesson in progress still win). A session ends with homework, one sentence and one exercise, stored in the notebook and shown on Today with a Start.
+- **Re-entry:** after 3 or more days away Today says "Welcome back. Two minutes to start?", offers 2 minutes, and says nothing about the gap. No streaks anywhere.
+- **WEEK block** (`core/teacher/weekblock.ts`): "Weekly lesson ready" appears on Today every 7 days when there were takes; Alex adds up to three questions and taps Send. 20,000 characters, trimmed by priority. **NOTE block** (`core/blocks.ts`, importer): `{title, body ≤ 600, assign ≤ 5, goal?}`; clear one-line errors, raw text kept, nothing saved until Keep in notebook. `docs/coach-formats.md` regenerated.
+- **Every note** (You → Every note, from Takes too): a keyboard heat map from the note ledger (how often, how hard, an amber dot where he slips) and register findings ("your right hand lives between D4 and E5"), silent under 60 notes.
+- **Compare any two takes** (Takes → Compare two): bars strips side by side and the numbers. **Share as .mid** (take page): a hand-written format 0 file, 480 ticks per quarter, tempo from the take, notes and sustain only; shared on tap.
+- **Today** now has the Homework card, "Weekly lesson ready", and the Last debrief preview. **You** has Now, Learning, Goals, Notebook, Every note and the Calendar (days practised, no streak count).
+- **Today fits one screen** (reported by Alex): the blocks are one row of labelled dots, landscape is two columns.
+- **Tests:** 158 pass (27 new in `tests/student.test.ts`): tendency minimums, improving, resolved only after 3 clean takes, probe schedule and regression, ledger effect (clear drop, no change, worse), "works for you" at 3 trials of 0.5 and not before, fixability, profile minimums, goals, homework, re-entry, NOTE and WEEK blocks (including trimming), the .mid writer, register findings, and the planner.
+- **Measured:** first-load JS 107 KB gzipped; loop + band + recorder at 4× CPU throttle 60 fps in both orientations (worst frame 17 ms); screens audit clean (no red, only inset highlights, 56 px targets). Screenshots at 412×915 and 915×412 and the 10 s Resolve and thread recording are in `docs/stage6-*`.
+
+**Deviations and limits, stated plainly**
+
+- The ledger's `effect` compares takes of the same loop before and after the Try. A Try is played slower, so the later takes are compared at their own speed, not the Try's. It can credit or blame a method for a change that was really about tempo. Treat early numbers as hints; "works for you" takes 3 trials for that reason.
+- A tendency exists per loop and per finding kind, not per bar range, so a fault that moves between bars is still one tendency.
+- Look-ahead and the other exercise types map onto the spec's ten ledger types (look-ahead as `sing-it`, pedal as `isolate-bars`, block chords as `smaller-chunk`). `faster` and `break` are not interventions and are not logged. Retention probes are not logged either, so they cannot inflate "probe".
+- Homework is made when a session ends and at least one session was saved that day; there is one per day.
+- WEEK's `pieces` is an empty list until Stage 7. Goal milestones are a generic ladder worked back from his words, ticked by hand.
+- Compare shows two takes; it does not align bars across loops of different length.
+
+**`[T]` for this stage**
+
+| # | Question | Fallback |
+|---|---|---|
+| 35 | A week of real use: do the tendencies, the "works for you" line and the homework feel right, or noisy? (the stage's done-criterion) | The minimums are constants in `thresholds.ts` and `tendencies.ts`; raise them if it is noisy. Tendencies are derived, so changing a rule re-derives all of them on the next take |
+| 36 | Does Android share a `.mid` file from the take page to a DAW or Files app? | It downloads the file instead |
+| 37 | Does the 7-day weekly packet stay under what the Claude link and clipboard carry? | The share sheet; the block trims itself to 20,000 characters |
+| 38 | Is the effect of a Try readable with the real number of takes Alex plays a week? | The Learning screen shows trials and effect, so he can judge it |
+
 ### Stage 5 · Teacher v1 (20 Dec 2026)
 
 Built to Master Spec v5, Part C Stage 5 only. Stage 6 (tendencies, the intervention ledger, goals, the notebook, WEEK and NOTE blocks) has not been started.
@@ -136,7 +172,7 @@ Built to Master Spec v5, Part C Stage 5 only. Stage 6 (tendencies, the intervent
   - **Findings** carry `n`, an effect size, a confidence and evidence. The minimums are in one file (`thresholds.ts`): a timing offset needs 16 onsets and beats max(2 x the jitter floor, 15 ms); "only when X" needs 5 events in each group. Below the minimums the engine says nothing.
   - **Contrast analysis** finds why: "the beat after a left-hand leap bigger than a 5th: 9 of 9, against 2 of 23 other beats", by hand, beat, chord change, chord quality.
   - **Problem types:** knowledge, coordination, reading, attention, feel, and plateau ("Stop repeating. Change how you practise it"). Coordination and knowledge both plausible gives a 30-second probe take.
-  - **Priority** = severity x leverage x persistence x (0.5 + fixability). Leverage reads `core/graph.ts`; fixability is 0.5 until Stage 6 has a ledger.
+  - **Priority** = severity x leverage x persistence x (0.5 + fixability). Leverage reads `core/graph.ts`; fixability reads the intervention ledger (0.5 when it has nothing).
 - **The debrief** (`take` page, from a loop's Debrief button, the Takes list, or the Play dock's Stop toast): headline with one number, the aim's result, Win, Fix (where, what, why), Try with a Start button, a bars strip (amber intensity plus a symbol per problem type, tap a bar to hear the take from there), Compare (last take, four weeks ago), at most one teacher question, More, Hear it back, Try again, Send to Second Ears, Done. Under 90 words before More; every sentence carries the id of the finding behind it; confidence sets the wording ("might be", "looks like", plain). No "always" or "never".
 - **Aim chips** (Time, Notes, Dynamics, Guide tones, No aim) before each loop. The debrief judges the aim first. Space is Stage 8 (it needs the improvisation metrics).
 - **Loops are recorded.** Starting the band in a loop starts a take with its context (chunk, key, tempo, aim, where the grid sits); it ends with the loop and is analysed once saved. A Play-dock recording that is already running is left alone. Free play has no reference, so the engine reports patterns only (touch, pedal, chord spread), never errors.

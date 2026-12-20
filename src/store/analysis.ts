@@ -7,6 +7,7 @@ import type { Analysis } from '../core/teacher/types.ts';
 import type { Take } from '../core/capture/recorder.ts';
 import { buildGraph, usedIn } from '../core/graph.ts';
 import { getTake } from './takes.ts';
+import { fixabilityFor, refreshStudent } from './student.ts';
 
 type Row = Analysis & { id: string };
 
@@ -30,8 +31,9 @@ export const leverageFor = (refId?: string): number => {
 /** Analyse a take against its history and keep the result. Safe to call again: it replaces the row. */
 export async function analyseAndStore(take: Take): Promise<Analysis> {
   const history = await historyFor(take.refId, take.startedAt, take.id);
-  const a = analyseTake(take, { floorMs: app.settings.timing?.floorMs, handSplit: app.settings.handSplit, history, leverage: leverageFor(take.refId) });
+  const a = analyseTake(take, { floorMs: app.settings.timing?.floorMs, handSplit: app.settings.handSplit, history, leverage: leverageFor(take.refId), fixability: await fixabilityFor() });
   await (await db()).put('findings', { ...a, id: take.id });
+  try { await refreshStudent(); } catch { /* the model is derived; the next take rebuilds it */ }
   return a;
 }
 

@@ -18,6 +18,7 @@ import { h, rafThrottle, toast } from '../ui/dom.ts';
 import { Piano, type LitKey } from '../ui/piano.ts';
 import { TimingField } from '../ui/timingfield.ts';
 import { symbolEl } from './live.ts';
+import { logIntervention } from '../store/student.ts';
 
 export const keyLabel = (k: Key) => k.replace(/b$/, '♭');
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -411,6 +412,7 @@ const LOOP_BARS = 8;
 let currentAim = '';
 
 function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, done: () => void, standalone = false): SetApi {
+  let loggedTry = false;
   const acc = keyAcc(item.key);
   const goal = item.drill.goal!;
   const chunk = item.chunk ? chunkById(item.chunk) : null;
@@ -566,6 +568,7 @@ function loopSet(item: PlanItem, res: ItemResult, setWorst: (w: Worst) => void, 
     // Record the take with its context. If a take is already running (Play's Record), leave it alone.
     if (!recorder.active && refId) {
       recording = true;
+      if (item.tendencyId && item.intervention && !item.retention && !loggedTry) { loggedTry = true; void logIntervention(item.tendencyId, item.intervention, refId, item.tendencyId.split('|')[1]); }
       void recorder.start({ kind: 'loop', refId, key: item.key, tempo: bpm, speedPct: item.speedPct, mode: 'click', aim: currentAim || undefined, gridAbs: start, loopBars: LOOP_BARS, settings: { latencyMs: app.settings.latencyMs, jitterFloorMs: app.settings.timing?.floorMs ?? 0, band: true } });
     }
     startBtn.hidden = true;

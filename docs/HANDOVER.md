@@ -295,3 +295,11 @@ Also not built: Units 3 and later of the Levine course (only Units 1-2 exist; th
 - `src/core/teacher/` is the Teacher Engine: `analyse.ts` (one entry, `analyseTake`), `align.ts`, `metrics/*`, `contrast.ts`, `diagnose.ts`, `debrief.ts` (templates), `takeblock.ts`, `thresholds.ts` (every constant), `reference.ts` (chord grid from `take.grid` and `refId = chunk:<id>`).
 - `src/store/analysis.ts` keeps analyses in the `findings` store; `io/recorder.ts` analyses a take when it stops. `ui/debrief.ts` lays the card out; `screens/take.ts` hosts it; `screens/try.ts` runs a Try at `#/play/loop/<chunk>/<key>/<tempo>/<speed%>`.
 - Tests: `tests/teacher.test.ts` with `tests/helpers/takegen.ts` (inject a fault, assert the engine finds that fault).
+
+## Stage 6 addendum (20 Dec 2026)
+
+- Student model: `core/teacher/{tendencies,ledger,profile,heat,weekblock}.ts`, `core/student.ts` (goals, notebook entries, homework, re-entry), `core/capture/midifile.ts` (.mid). All pure. Storage is `store/student.ts`; `analyseAndStore` calls `refreshStudent()` after every take, which re-derives tendencies, settles ledger effects and writes notebook lines on status changes.
+- Planner: `buildDay` options `tendencies`, `ledger`, `goal`, `now`; `PlanItem` has `tendencyId`, `retention`, `intervention`. `loopSet` logs the intervention when a planner Learn item's take starts; the debrief's Start logs it for a Try.
+- Screens: `screens/student.ts` (Now, Learning, Goals, Notebook, Calendar, Every note, Compare), `screens/you.ts` bento, `screens/today.ts` (homework, weekly, last debrief, re-entry). New You sub-routes: learning, calendar, notes, compare.
+- No migration: the `tendencies`, `interventions`, `goals` and `notebook` stores already came with v3. Setting `weekSentAt` added.
+- Tests: `tests/student.test.ts`.

@@ -8,6 +8,7 @@ import { chapterByN } from '../core/course.ts';
 import { proposeSet, weekOf, type WeekSet } from '../core/set.ts';
 import { loadMastery } from '../store/woodshed.ts';
 import { addCoach, getSet, saveLesson, saveSet } from '../store/library.ts';
+import { addClaudeNote } from '../store/student.ts';
 import { h, toast } from './dom.ts';
 import { overlays } from '../shell/overlays.ts';
 
@@ -118,6 +119,14 @@ export function openImporter(initial = '', onDone: Done = () => {}): void {
             await saveSet(next);
             toast(`Set for the week of ${week} saved.`);
           }));
+      }
+      case 'NOTE': {
+        const n = p.data;
+        return h('section', { class: 'card' }, h('span', { class: 'lbl' }, 'Note for your notebook'),
+          h('h2', {}, n.title), h('p', {}, n.body),
+          n.assign.length ? h('ul', { class: 'plainlist' }, n.assign.map((x) => h('li', {}, x))) : '',
+          n.goal ? h('p', { class: 'hint' }, `It names a goal: “${n.goal}”. It becomes your goal only if you have none.`) : '',
+          apply('Keep in notebook', async () => { await addClaudeNote(n); toast('Kept. It shows on Today.'); return '#/you/notebook'; }));
       }
       default: return h('div');
     }

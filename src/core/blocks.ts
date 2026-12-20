@@ -7,8 +7,8 @@ import { isChunkId } from './set.ts';
 import { ALLOWED_DEGREES, fitVoicing, hasDegree, isAllowedDegree, parseSymbol } from './symbols.ts';
 import { KEYS, type Key } from './theory.ts';
 
-export type BlockType = 'REPLY' | 'PLAN' | 'LESSON' | 'SET' | 'SONG';
-export const BLOCK_TYPES: BlockType[] = ['REPLY', 'PLAN', 'LESSON', 'SET', 'SONG'];
+export type BlockType = 'REPLY' | 'PLAN' | 'LESSON' | 'SET' | 'SONG' | 'NOTE';
+export const BLOCK_TYPES: BlockType[] = ['REPLY', 'PLAN', 'LESSON', 'SET', 'SONG', 'NOTE'];
 /** Longest block accepted, in characters. [T] measure Claude's longest lesson. */
 export const MAX_BLOCK = 20000;
 
@@ -21,6 +21,9 @@ export interface Plan {
   note: string;
 }
 export interface SetBlock { week_of: string; chapter: string; chapterN: number | null; tune: string; chunk: string; phrase_hint: string; keys: [Key, Key]; note: string }
+
+/** A9.3: a note from the teacher, kept in the notebook. */
+export interface NoteBlock { title: string; body: string; assign: string[]; goal?: string }
 
 export type Step =
   | { t: 'say'; text: string }
@@ -40,6 +43,7 @@ export type Parsed =
   | { type: 'PLAN'; ok: true; data: Plan; raw: string }
   | { type: 'LESSON'; ok: true; data: Lesson; raw: string }
   | { type: 'SET'; ok: true; data: SetBlock; raw: string }
+  | { type: 'NOTE'; ok: true; data: NoteBlock; raw: string }
   | { type: BlockType; ok: false; error: string; raw: string };
 
 class Bad extends Error {}
@@ -98,6 +102,7 @@ function check(type: BlockType, json: string | null, raw: string): Parsed {
       case 'PLAN': return { type, ok: true, data: checkPlan(o), raw };
       case 'LESSON': return { type, ok: true, data: checkLesson(o), raw };
       case 'SET': return { type, ok: true, data: checkSet(o), raw };
+      case 'NOTE': return { type, ok: true, data: checkNote(o), raw };
       case 'SONG': return fail('Song charts arrive in Stage 4. Keep this message: it can be imported then.');
     }
   } catch (e) {
@@ -185,6 +190,15 @@ function checkPlan(o: Record<string, unknown>): Plan {
   const t = o.targets as Record<string, unknown> | undefined;
   const targets = t && typeof t.time_to_voice_ms === 'number' ? { time_to_voice_ms: Math.max(500, Math.min(5000, Math.round(t.time_to_voice_ms))) } : undefined;
   return { week_of: date(o, 'week_of'), focus: str(o, 'focus', 80), unit: int(o, 'unit', 1, 10), warmup, drills, targets, note: str(o, 'note', 140) };
+}
+
+function checkNote(o: Record<string, unknown>): NoteBlock {
+  const assign = o.assign === undefined ? [] : arr(o, 'assign', 0, 5).map((x, i) => {
+    if (typeof x !== 'string' || !x.trim()) return fail(`assign ${i + 1} must be a short text.`);
+    if (x.length > 80) return fail(`assign ${i + 1} is ${x.length} characters; the most is 80.`);
+    return x.trim();
+  });
+  return { title: str(o, 'title', 80), body: str(o, 'body', 600), assign, goal: str(o, 'goal', 140, '', true) || undefined };
 }
 
 function checkSet(o: Record<string, unknown>): SetBlock {

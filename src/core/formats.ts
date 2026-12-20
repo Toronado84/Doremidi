@@ -33,6 +33,18 @@ SECOND-EAR-SET v1
 Chunk ids: ${CHUNKS.map((c) => c.id).join(', ')}.
 Tune and chapter are references only: never send melody or book text.
 
+## NOTE (a note for the notebook, after a weekly lesson or any chat)
+SECOND-EAR-NOTE v1
+{"title":"…","body":"…","assign":["…"],"goal":"optional"}
+title: 80 characters at most. body: 600 characters at most, plain sentences, no lists.
+assign: up to 5 short exercises, 80 characters each. goal: a goal in Alex's words, if he has just set one.
+The app keeps a note in the notebook and shows it on Today. It changes nothing else.
+
+## WEEK (what the app sends you, so you know its shape)
+SECOND-EAR-WEEK v1
+{"week":{…},"set":"…","goal":{…},"tendencies":[…],"resolved":[…],"tried":[…],"learning":{…},"takesList":[…],"questions":["…"]}
+Answer it with a lesson in plain prose and finish with one NOTE block.
+
 ## LESSON
 SECOND-EAR-LESSON v1
 {"id":"lowercase-slug","title":"…","unit":1,"chapter":"Levine Ch 2 · <title>",

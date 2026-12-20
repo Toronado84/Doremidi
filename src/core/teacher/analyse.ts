@@ -26,7 +26,8 @@ export interface AnalyseOpts {
   /** 0 to 1: how many later skills and tunes lean on this one (core/graph.ts). */
   leverage?: number;
   /** 0 to 1: how often fixes of this kind have worked for Alex (Stage 6 ledger); 0.5 when unknown. */
-  fixability?: number;
+  /** A5.6: how well earlier tries on this metric worked; a number, or a lookup by metric. 0.5 when unknown. */
+  fixability?: number | ((metric: string) => number);
 }
 
 const fix1 = (x: number) => Math.round(x * 10) / 10;
@@ -206,7 +207,7 @@ export function analyseTake(take: Take, opts: AnalyseOpts = {}): Analysis {
     if (f.kind !== 'issue') continue;
     f.type = classify(f, dctx);
     f.plateau = isPlateau(f, history);
-    f.priority = priorityOf(f, { leverage: opts.leverage ?? 0.5, fixability: opts.fixability ?? 0.5, persistence: persistence(f, history) });
+    f.priority = priorityOf(f, { leverage: opts.leverage ?? 0.5, fixability: typeof opts.fixability === 'function' ? opts.fixability(f.id.split('@')[0]) : opts.fixability ?? 0.5, persistence: persistence(f, history) });
   }
   const issues = findings.filter((f) => f.kind === 'issue').sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
   const strengths = findings.filter((f) => f.kind === 'strength').sort((a, b) => b.effect - a.effect);

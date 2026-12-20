@@ -10,6 +10,9 @@ import { symbolOf, keyAcc } from '../core/theory.ts';
 import { allSelfReportPairs, saveSelfReport } from '../store/analysis.ts';
 import { h, toast } from './dom.ts';
 import { button, chip } from './kit/controls.ts';
+import { EXERCISE_TO_TYPE } from '../core/teacher/ledger.ts';
+import { baseMetric, tendencyId } from '../core/teacher/tendencies.ts';
+import { logIntervention } from '../store/student.ts';
 import { sendToClaude } from './sendclaude.ts';
 
 export interface DebriefView {
@@ -48,7 +51,11 @@ export function debriefCard(take: Take, a: Analysis, history: Analysis[], io: { 
 
     const ex = d.exercise;
     const startBtn = ex.launch
-      ? button('Start', { kind: 'primary', onclick: () => { location.hash = `#/play/loop/${ex.launch!.chunkId}/${ex.launch!.key}/${ex.launch!.tempo}/${Math.round(ex.speedPct)}`; } })
+      ? button('Start', { kind: 'primary', onclick: () => {
+        const type = EXERCISE_TO_TYPE[ex.type];
+        if (type && take.refId) void logIntervention(tendencyId(take.refId, ex.findingId), type, take.refId, baseMetric(ex.findingId));
+        location.hash = `#/play/loop/${ex.launch!.chunkId}/${ex.launch!.key}/${ex.launch!.tempo}/${Math.round(ex.speedPct)}`;
+      } })
       : null;
 
     const cmp = d.compare.length && !short ? h('table', { class: 'compare' },
