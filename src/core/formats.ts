@@ -5,7 +5,7 @@ import { CHUNKS } from './chunks.ts';
 import { ALL_DRILLS, ALL_SKILLS } from './course.ts';
 
 export function coachFormats(): string {
-  return `# SECOND EAR block formats (v1)
+  return `# Second Ear block formats (v1)
 
 Every block goes last in the reply, in a code block, nothing after it. The app
 finds the last block of each type anywhere in a pasted or shared reply.

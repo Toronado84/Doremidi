@@ -9,10 +9,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <title>SECOND EAR</title>
+    <title>Second Ear</title>
   </head>
   <body>
-    <noscript>SECOND EAR needs JavaScript.</noscript>
+    <noscript>Second Ear needs JavaScript.</noscript>
     <script>
       // Recovery: never leave a black screen. If the app has not started within
       // 6 s, or a script fails to load, show what happened and a reset button
@@ -23,7 +23,7 @@
           var d = document.createElement('div');
           d.id = 'boot-fail';
           d.style.cssText = 'padding:24px;font:16px/1.5 system-ui,sans-serif;color:#EEF3F1;max-width:36em';
-          d.innerHTML = '<p style="color:#F5A524;font-weight:600">SECOND EAR did not start.</p><p style="color:#A9B8B5">' +
+          d.innerHTML = '<p style="color:#F5A524;font-weight:600">Second Ear did not start.</p><p style="color:#A9B8B5">' +
             String(msg).replace(/[<&]/g, '') + '</p><button id="boot-reset" style="min-height:56px;padding:0 24px;border-radius:14px;border:0;background:#2BC4B4;color:#0B1114;font:600 15px system-ui">Reset offline copy and reload</button>';
           document.body.appendChild(d);
           document.getElementById('boot-reset').onclick = async function () {

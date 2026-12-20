@@ -275,7 +275,7 @@ From the stage table in `docs/BRIEF.md`:
 Also not built: Units 3 and later of the Levine course (only Units 1-2 exist; the brief lists the chapter order up to Unit 9), *strip and rebuild* (comes with Unit 3), and the Tune and Phrase tiles as interactive screens.
 
 **Open questions for Alex** (still unanswered):
-1. **Arc mode** (synth loops into finished tracks): cut, or parked until after Stage 8? It is parked, not deleted.
+1. ~~Arc mode~~: **cut** by Master Spec v5 (20 Dec 2026).
 2. **Amendment 1 has never reached the repo.** Alex has been asked twice to paste it. It may change or add rules that this build does not know about.
 3. Bridge is folded into the voicing deck in Stage 7, and the lesson player moved into Stage 3. Both await an explicit yes.
 

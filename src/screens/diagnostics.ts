@@ -268,7 +268,7 @@ async function copyReport() {
   const r = audio.report;
   const pcs = app.pcLog.slice(0, 10).map((p) => `  CH ${p.ch} PC ${p.program} (${p.role})`).join('\n') || '  none';
   const text = [
-    `SECOND EAR · Stage 0 diagnostics · ${new Date().toISOString()}`,
+    `Second Ear · Stage 0 diagnostics · ${new Date().toISOString()}`,
     `Build: ${__BUILD__}`,
     `Device: ${navigator.userAgent}`,
     `Screen: ${screen.width}x${screen.height} @${devicePixelRatio} · installed: ${matchMedia('(display-mode: standalone)').matches}`,

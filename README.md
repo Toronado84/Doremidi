@@ -1,10 +1,10 @@
-# SECOND EAR
+# Second Ear
 
-A personal practice and composition coach that listens to a piano and synth rig over USB (MIDI and audio). Two modes: **Woodshed** (jazz piano, following the chapter order of Mark Levine's *The Jazz Piano Book*) and **Arc** (synth loops into finished tracks).
+A personal practice and composition coach that listens to a piano and synth rig over USB (MIDI and audio). A jazz piano practice coach, following the chapter order of Mark Levine's *The Jazz Piano Book*.
 
 Home is **Today**: this week's Set (Chapter · Tune · Chunk · Phrase · Keys) and one Start button. It is an installable web app (PWA) for Chrome on Android. It is **listen-only**: it never sends MIDI. It makes no network calls after the first load.
 
-**Status: Stage 3** (Today and the weekly Set, sessions built from it, lessons from Second Ears, Design System v2). The build brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status: Stage 3** (Today and the weekly Set, sessions built from it, lessons from Second Ears, Design System v2). The build is governed by [`docs/SPEC.md`](docs/SPEC.md) (Master Spec v5); the older brief is [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Use it
 
@@ -61,9 +61,23 @@ tests/       node --test
 - **Channel roles depend on the message type.** The NV10S sends on channel 1 by default, the same channel the Digitakt uses for pattern Program Changes. Notes on ch 1 count as the player; a Program Change on ch 1 counts as a pattern change.
 - **Export/import** moves all progress between phones as one JSON file. Each phone keeps its own MIDI and audio input choice.
 - **Never notes from Claude.** Lesson blocks name chord symbols and degrees only. A step carrying `notes`, `midi`, `note_names` or `pitches` is refused, and every degree must belong to its chord. The app works out the notes (`core/symbols.ts`).
-- **No melodies, no recordings out.** The app stores chord symbols, form and Alex's own MIDI. The `audioRefs` store never leaves the phone: it is left out of exports and imports (`store/db.ts`, tested).
+- **Pieces and scans stay on the phone.** Melodies may be stored, read from Alex's own score and confirmed by him. `pieces` and raw takes are exported; `scans` and `audioRefs` never leave the phone and are left out of exports and imports (`store/db.ts`, tested). The app uploads or shares nothing except on Alex's tap. Test fixtures use public-domain or synthetic bars only.
+- **Lossless capture.** Every MIDI message from the player input is stored exactly as received; filtering happens only when reading.
+- **One thing at a time, and calm.** One Fix in a debrief, the rest behind "More". No streaks, countdowns, red, flashing or scolding; amber marks the one thing that matters.
+- **Honest feedback.** Every engine sentence maps to a finding with numbers, n and confidence, and the wording scales with confidence. The engine never comments on what MIDI cannot see.
 - **No book content.** Chapters are referenced by number and title, with Alex's own page number. Tunes are titles only.
 - **Strict type scale.** 12 / 14 / 17 / 22 / 32 / 56 / 112 px, as tokens; no drop shadows (a teal glow on active elements and a 1 px inner highlight on cards).
+
+## Honest limits
+
+- The engine hears **timing, pitch, velocity and pedal**. That is enough to teach time feel, voicing, accuracy, dynamics and habits.
+- It cannot hear **tone, touch quality, fingering or tension**. It asks, and it says so.
+- Claude never hears audio. It reads numbers and pictures.
+- Timing precision depends on this phone and cable (the jitter floor). `[T]`
+- Hand assignment from one MIDI channel is a heuristic. `[T]`
+- The score follower for free time is a heuristic. `[T]`
+- Photo reading is a draft that Alex confirms.
+- What the piano sends varies by model and firmware. The capability test says what this one does and does not send, and the engine only analyses what it receives.
 
 ## Untested hardware behaviour `[T]`
 
@@ -157,7 +171,7 @@ The **Copy report** button on Diagnostics copies a plain-text summary (ports, cl
 
 ### Brief v4 (17 Dec 2026)
 - Amendment 3 recorded in `docs/AMENDMENT_3.md` and merged into `docs/BRIEF.md`: the weekly Set, the material graph, Today, Songs, the chunk library, Language, Voice, Design System v2, and a new stage table from Stage 3 on.
-- Arc mode parked, Bridge folded into the voicing deck (Stage 7), and the lesson player moved into Stage 3. All three await Alex's yes.
+- Bridge folded into the voicing deck, and the lesson player moved into Stage 3.
 
 
 ### Stage 2 · Woodshed Units 1-2 (17 Dec 2026)

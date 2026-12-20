@@ -1,4 +1,6 @@
-# SECOND EAR — build brief (v4, 17 Dec 2026)
+# Second Ear — build brief (v4, 17 Dec 2026)
+
+> **Superseded where it conflicts by [`SPEC.md`](SPEC.md) (Master Spec v5, 20 Dec 2026).** Stages 4 onward are renumbered in SPEC Part C. Arc mode is cut.
 
 v2: coach contract (`docs/COACH_PROJECT.md`). v3: Amendment 2, lessons pushed in from Claude (`docs/AMENDMENT_2.md`). v4: Amendment 3, one integrated system and Design System v2 (`docs/AMENDMENT_3.md`, wins over everything earlier). Amendment 1 has not reached this repo yet.
 
@@ -47,9 +49,6 @@ Drill types: Build it (time to voice), Strip and rebuild, Move it, Over the loop
 
 Mastery per skill × key, Leitner boxes 1-5: up after accuracy ≥ 90% and median time to voice under target (2.5 s → 1.0 s) on two different days; down after two weak sessions. Unit gate: every skill box ≥ 4 in all 12 keys. Error tags: `wrong_quality`, `wrong_inversion`, `root_in_rootless`, `seventh_not_resolving`, `fifth_crowding`, `rushing`, `dragging`, `swing_too_straight`, `weak_on_strong_beats`, `scale_runs_only`, `no_space_between_phrases`, `range_too_narrow`. Session (10/20/30 min, default 20): warm-up 5, new 10, play 5, close (Win, Fix, Try next, Bridge). Streak counted gently.
 
-## Arc (Stage 5)
-Loop check (density, bands, clashes, harmonic rhythm, loudness, brightness, onset density) → three cards (mutation, B-variation, hold-back). Seven-phase arc: seed → bed → drift → turn → open → peak → release, suggested in Digitakt terms. Alex's rules: phrase in 8/16/32; one element per row; hold one back for the peak; energy by brightness and density; 16 bars of home chord first; one harmonic event per bar; the first change lifts; end on a tail; flag only 32+ bars with nothing moving. Session replay timeline. Capture nudge after 10 minutes. Alex adds his spec files to `docs/` first.
-
 ## Voice
 Calm, warm, specific, honest; an older musician generous with the trick then out of the way. Win (measured, with its number), Fix (one, with why in one sentence and what to do), Try next. Point to "Levine Ch n, your page: ___". Cards fit without scrolling. No exclamation-mark praise.
 
@@ -68,7 +67,7 @@ Check: no rubs; chords inside band 52-72; max 4 notes per trig
 ```
 
 ## Coach and Bridge (Stages 3-4)
-Packets (Take, Session, Week, Arc) headed `SECOND EAR PACKET v1 · <type> · <date> · Unit <n>` and "Please review as my jazz teacher" (or "as my arrangement coach"), sent by Web Share or Copy. Plan block `SECOND-EAR-PLAN v1` + JSON (week_of, focus, unit, warmup, drills, targets, note), pasted back, strictly validated, previewed, applied on confirm; a plan steers practice but cannot mark mastery. "Ask Claude" from any screen: Ask card (2,000-6,000 chars, under 10,000) opened via `https://claude.ai/new?project=<PROJECT_ID>&q=<card>`; fall back to share sheet then Copy and say which route was used. Course map export of skill and drill IDs. Bridge: last voicing → Chord Card with clash and band check; library; share as text.
+Packets (Take, Session, Week) headed `SECOND EAR PACKET v1 · <type> · <date> · Unit <n>` and "Please review as my jazz teacher", sent by Web Share or Copy. Plan block `SECOND-EAR-PLAN v1` + JSON (week_of, focus, unit, warmup, drills, targets, note), pasted back, strictly validated, previewed, applied on confirm; a plan steers practice but cannot mark mastery. "Ask Claude" from any screen: Ask card (2,000-6,000 chars, under 10,000) opened via `https://claude.ai/new?project=<PROJECT_ID>&q=<card>`; fall back to share sheet then Copy and say which route was used. Course map export of skill and drill IDs. Bridge: last voicing → Chord Card with clash and band check; library; share as text.
 
 ### Coach contract v2 (from `docs/COACH_PROJECT.md`, 16 Dec 2026)
 These override the original brief where they differ. Build Stage 3 to this.
@@ -80,7 +79,6 @@ These override the original brief where they differ. Build Stage 3 to this.
 - **Keys** are exactly `C Db D Eb E F Gb G Ab A Bb B` in packets, the course map and both blocks. Parsers may accept `F#`, `C#` etc. and normalise them to flats.
 - **Plan limits:** warm-up 3-6 items, drills 1-3, tempo 60-160.
 - **Find the block anywhere in a pasted reply:** Alex may copy the whole message, so read the last `SECOND-EAR-REPLY v1` or `SECOND-EAR-PLAN v1` block and ignore the chat text and code fences around it.
-- **The Project is jazz only.** Arc packets ("as my arrangement coach") are not handled there; to be settled before Stage 5.
 - The course map (Course screen, Stage 2) is the Project's knowledge file: skill and drill IDs must stay stable once published.
 
 ## Lessons from Claude (Amendment 2)
@@ -125,6 +123,5 @@ Full text and build notes in `docs/AMENDMENT_3.md`. In short:
 | 6 | **Language:** Phrase Lab, phrase book, 12-key assimilation, target-note ladder, rhythm-first, movement warm-ups | Load a recording, capture a phrase, drill it in the key pair, climb three ladder rungs. |
 | 7 | **Voice and progress:** trading fours, Make it yours, the Map, then and now, haptics and UI sound; voicing deck (absorbs Bridge Chord Cards) | Trade fours on the week's tune and compare this month with month one. |
 | 8 | Two-voice lines; remaining units, each with lessons, a boss tune and chunks | Each unit passes the Stage 2 checks and has a boss tune. |
-| — | **Arc mode: parked** (not in Amendment 3's table; awaiting Alex's decision) | |
 
 Each stage ends with a changelog, a test checklist, the `[T]` items found, screenshots of every new screen in both orientations, the frame rate, and the deployed URL. Build stage by stage; don't start the next until Alex confirms the current one works.
