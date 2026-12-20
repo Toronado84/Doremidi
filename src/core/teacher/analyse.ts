@@ -249,6 +249,7 @@ export function analyseTake(take: Take, opts: AnalyseOpts = {}): Analysis {
     spreadMedian: chords.spread ? Math.round(chords.spread.medianMs) : null,
     pedalClean: pedal.cleanChanges ? pedal.cleanChanges.clean / pedal.cleanChanges.of : null,
     pedalShare: pedal.share,
+    pedal: { mode: pedal.mode, presses: pedal.presses, share: Math.round(pedal.share * 100) / 100, clean: pedal.cleanChanges ? [pedal.cleanChanges.clean, pedal.cleanChanges.of] : null, blur: pedal.blur ? [pedal.blur.count, pedal.blur.of] : null, sostenuto: pedal.sostenuto, soft: pedal.una, range: pedal.sustainRange },
   };
   const flags: string[] = [];
   if (model.flagged) flags.push('A channel-mode message closed all notes during this take.');

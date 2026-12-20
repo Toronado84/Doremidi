@@ -79,10 +79,18 @@ the app works out every note from the symbol and the degrees.
 ## TAKE (app to Claude, never the other way)
 SECOND-EAR-TAKE v1
 {"take":{"id","date","kind","ref","key","tempo","speedPct","bars","aim","jitterMs"},
- "headline":"…","findings":[{"id","metric","bars","hand","value","unit","pm","n","conf",
+ "headline":"…","pedal":{"mode","presses","share","clean","blur","sostenuto","soft","range"},"findings":[{"id","metric","bars","hand","value","unit","pm","n","conf",
  "when","type"}],"bars":[{"n","off","wrong","vel"}],"history":[…],"tendencies":[],
  "tried":[],"selfReport":[{"q","a"}],"ask":"…"}
 Every number is measured by the app from MIDI: timing, pitch, velocity and pedal.
+Pedals: the piano sends them as MIDI controllers. CC64 is the sustain (right) pedal, CC66 the
+sostenuto (middle), CC67 the soft (left, una corda). "pedal" appears only if one was used:
+mode "switch" (on/off) or "continuous" (half-pedalling), presses (sustain down-strokes),
+share (0 to 1 of the take with sustain down), clean [n, of] (chord changes where the pedal
+lifted with the change), blur [n, of] (changes where it stayed down while the old chord still
+sounded), range [lowest, highest] sustain value 0 to 127, sostenuto and soft press counts.
+Sustain and blur are judged; sostenuto and soft are reported, not judged. The pedal is
+measured by when it moves, never by how it sounds. If "pedal" is missing, no pedal moved.
 It cannot hear tone, touch, fingering or tension; selfReport is Alex's own words.
 Types: knowledge, coordination, reading, attention, feel. conf: low, medium, high.
 Answer a TAKE in this order: what the numbers say, the most likely cause, one exercise,

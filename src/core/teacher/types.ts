@@ -79,6 +79,8 @@ export interface CompactMetrics {
   spreadMedian: number | null;
   pedalClean: number | null;
   pedalShare: number;
+  /** Pedal facts for the brief to Claude: CC64 sustain, CC66 sostenuto, CC67 soft. */
+  pedal?: { mode: 'none' | 'switch' | 'continuous'; presses: number; share: number; clean: [number, number] | null; blur: [number, number] | null; sostenuto: number; soft: number; range: [number, number] | null };
 }
 
 export interface Analysis {

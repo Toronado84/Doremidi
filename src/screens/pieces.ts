@@ -7,8 +7,9 @@ import { pieceFromMusicXml, xmlTextOf } from '../core/musicxml.ts';
 import { band } from '../io/band.ts';
 import { deletePiece, getDraft, getPiece, getScan, getPendingScan, latestScan, listPieces, savePiece, saveScan, setDraft, setPendingScan, type Scan } from '../store/pieces.ts';
 import { h, toast } from '../ui/dom.ts';
+import { pinchView, type View } from '../ui/pinchview.ts';
 import { openImporter } from '../ui/importer.ts';
-import { button, emptyState, progressRing } from '../ui/kit/controls.ts';
+import { button, emptyState, progressRing, segmented } from '../ui/kit/controls.ts';
 import { confirmSheet, openSheet } from '../ui/kit/sheet.ts';
 
 const when = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -79,31 +80,53 @@ export function mountPieceSheet(root: HTMLElement, id: string): () => void {
 // ---------- scan: camera or gallery, rotate and crop on a canvas ----------
 const MAX_SIDE = 1800;
 export function mountScan(root: HTMLElement): () => void {
-  const canvas = h('canvas', { class: 'scan-canvas', 'aria-label': 'The page, cropped' }) as HTMLCanvasElement;
-  const ctx = canvas.getContext('2d')!;
+  const canvas = h('canvas', { class: 'scan-canvas', 'aria-label': 'The page. Pinch to zoom, drag to move.' }) as HTMLCanvasElement;
+  const frame = h('div', { class: 'scan-frame' }, canvas);
   let img: HTMLImageElement | null = null;
   let rot = 0;
-  const crop = { l: 0, t: 0, r: 0, b: 0 };
-  const draw = () => {
+  let aspect: 'page' | 'wide' | 'whole' = 'page';
+  let full: HTMLCanvasElement | null = null;
+  let view: View = { z: 1, tx: 0, ty: 0 };
+  const ratio = () => (aspect === 'page' ? 3 / 4 : aspect === 'wide' ? 4 / 3 : full ? full.width / full.height : 3 / 4);
+  const vsize = () => { const w = frame.clientWidth || 320; return { w, h: Math.round(w / ratio()) }; };
+  const fit = () => { const v = vsize(); return full ? Math.min(v.w / full.width, v.h / full.height) : 1; };
+  const centre = () => {
+    if (!full) return;
+    const v = vsize(), f = fit();
+    view = { z: 1, tx: (v.w - full.width * f) / 2, ty: (v.h - full.height * f) / 2 };
+  };
+  /** Draw the visible part of the page onto a canvas of the given width (CSS px of the frame times k). */
+  const render = (cv: HTMLCanvasElement, k: number) => {
+    if (!full) return;
+    const v = vsize();
+    cv.width = Math.round(v.w * k); cv.height = Math.round(v.h * k);
+    const c = cv.getContext('2d')!;
+    c.fillStyle = '#0B1114'; c.fillRect(0, 0, cv.width, cv.height);
+    const s = fit() * view.z * k;
+    c.drawImage(full, view.tx * k, view.ty * k, full.width * s, full.height * s);
+  };
+  const draw = () => { frame.style.aspectRatio = String(ratio()); render(canvas, Math.min(2, window.devicePixelRatio || 1)); };
+  const rebuild = () => {
     if (!img) return;
     const sw = rot % 2 ? img.height : img.width, sh = rot % 2 ? img.width : img.height;
     const k = Math.min(1, MAX_SIDE / Math.max(sw, sh));
     const w = Math.round(sw * k), hh = Math.round(sh * k);
-    const full = document.createElement('canvas'); full.width = w; full.height = hh;
+    full = document.createElement('canvas'); full.width = w; full.height = hh;
     const fc = full.getContext('2d')!;
     fc.translate(w / 2, hh / 2); fc.rotate((rot * Math.PI) / 2);
     const dw = rot % 2 ? hh : w, dh = rot % 2 ? w : hh;
     fc.drawImage(img, -dw / 2, -dh / 2, dw, dh);
-    const cx = Math.round((w * crop.l) / 100), cy = Math.round((hh * crop.t) / 100);
-    const cw = Math.max(40, Math.round(w * (1 - (crop.l + crop.r) / 100))), ch = Math.max(40, Math.round(hh * (1 - (crop.t + crop.b) / 100)));
-    canvas.width = cw; canvas.height = ch;
-    ctx.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
+    frame.style.aspectRatio = String(ratio());
+    centre(); draw();
   };
-  const slider = (label: string, key: keyof typeof crop) => h('label', { class: 'slider-row' }, h('span', { class: 'lbl' }, label),
-    h('input', { type: 'range', min: 0, max: 40, value: 0, 'aria-label': `Crop ${label}`, oninput: (e: Event) => { crop[key] = Number((e.target as HTMLInputElement).value); draw(); } }));
+  const unpinch = pinchView(frame, () => view, (v) => { view = v; draw(); }, { min: 0.5, max: 8 });
+  const aspects = segmented([{ value: 'page' as const, label: 'Page' }, { value: 'wide' as const, label: 'Wide' }, { value: 'whole' as const, label: 'Whole' }], aspect, (id) => { aspect = id; frame.style.aspectRatio = String(ratio()); centre(); draw(); }, 'Shape of the picture');
   const use = button('Use this photo', { kind: 'primary', disabled: true, onclick: async () => {
     const id = `scan-${Date.now().toString(36)}`;
-    const s: Scan = { id, createdAt: Date.now(), image: canvas.toDataURL('image/jpeg', 0.82), width: canvas.width, height: canvas.height };
+    const out = document.createElement('canvas');
+    const vs = vsize();
+    render(out, Math.min(1 / (fit() * view.z), MAX_SIDE / Math.max(vs.w, vs.h)));
+    const s: Scan = { id, createdAt: Date.now(), image: out.toDataURL('image/jpeg', 0.82), width: out.width, height: out.height };
     await saveScan(s); setPendingScan(id);
     sendSheet(s);
   } });
@@ -113,20 +136,20 @@ export function mountScan(root: HTMLElement): () => void {
       const file = f.files?.[0];
       if (!file) return;
       const i = new Image();
-      i.onload = () => { img = i; rot = 0; Object.assign(crop, { l: 0, t: 0, r: 0, b: 0 }); body.hidden = false; use.disabled = false; draw(); };
+      i.onload = () => { img = i; rot = 0; body.hidden = false; use.disabled = false; rebuild(); setTimeout(() => frame.scrollIntoView({ block: 'center' }), 50); };
       i.onerror = () => toast('That file is not a picture the phone can open.');
       i.src = URL.createObjectURL(file);
     });
     document.body.append(f); f.click(); setTimeout(() => f.remove(), 60000);
   };
-  const body = h('div', { class: 'stack', hidden: true }, h('div', { class: 'scan-frame' }, canvas),
-    h('div', { class: 'row' }, button('Rotate', { kind: 'secondary', onclick: () => { rot = (rot + 1) % 4; draw(); } })),
-    slider('Left', 'l'), slider('Top', 't'), slider('Right', 'r'), slider('Bottom', 'b'), use);
+  const body = h('div', { class: 'stack', hidden: true }, aspects, frame,
+    h('p', { class: 'hint' }, 'Pinch to zoom, drag to move, double-tap to zoom in. Fill the frame with the music.'),
+    h('div', { class: 'row' }, button('Rotate', { kind: 'secondary', onclick: () => { rot = (rot + 1) % 4; rebuild(); } }), button('Reset', { kind: 'secondary', onclick: () => { centre(); draw(); } })), use);
   root.append(h('div', { class: 'page' }, h('a', { class: 'back', href: '#/library/pieces' }, '← Pieces'),
     h('header', {}, h('div', { class: 'eyebrow' }, 'Scan'), h('h1', {}, 'Photograph the page')),
     h('p', { class: 'hint' }, 'Flat, in good light, the whole page. Printed lead sheets read well; handwriting, shadows and dense piano scores will have mistakes, and the next step lets you check every one.'),
     h('div', { class: 'row' }, button('Take a photo', { kind: 'primary', onclick: () => pick(true) }), button('From the gallery', { kind: 'secondary', onclick: () => pick(false) })), body));
-  return () => {};
+  return () => { unpinch(); };
 }
 
 const REQUEST = `SECOND EAR PACKET v1 · photo
@@ -166,7 +189,7 @@ export function mountVerify(root: HTMLElement): () => void {
   const piece: Piece = structuredClone(d.piece);
   let cur = Math.max(0, piece.bars.findIndex((b) => !b.verified));
   if (cur < 0) cur = 0;
-  let zoom = 1;
+  let unpinchPhoto: (() => void) | null = null;
   const photo = h('div', { class: 'verify-photo' });
   const panel = h('div', { class: 'stack' });
   const banner = h('p', { class: 'banner', 'aria-live': 'polite' });
@@ -178,9 +201,13 @@ export function mountVerify(root: HTMLElement): () => void {
   void (scanId ? getScan(scanId) : piece.source === 'photo' ? latestScan() : Promise.resolve(null)).then((s) => {
     if (!alive || !s) return;
     piece.scanId = s.id;
-    const im = h('img', { src: s.image, alt: 'Your photo of the page', style: 'width:100%' }) as HTMLImageElement;
-    const z = h('input', { type: 'range', min: 1, max: 3, step: 0.25, value: 1, 'aria-label': 'Zoom the photo', oninput: (e: Event) => { zoom = Number((e.target as HTMLInputElement).value); im.style.width = `${zoom * 100}%`; } });
-    photo.replaceChildren(h('div', { class: 'verify-scroll' }, im), z);
+    const im = h('img', { src: s.image, alt: 'Your photo of the page', draggable: 'false' }) as HTMLImageElement;
+    const vp = h('div', { class: 'verify-scroll' }, im);
+    let v: View = { z: 1, tx: 0, ty: 0 };
+    const apply = () => { im.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.z})`; };
+    vp.style.aspectRatio = '4 / 3'; vp.style.maxHeight = '38vh';
+    unpinchPhoto = pinchView(vp, () => v, (n) => { v = n; apply(); }, { min: 1, max: 8 });
+    photo.replaceChildren(vp, h('p', { class: 'hint' }, 'Pinch to zoom, drag to move, double-tap to zoom in.'));
   });
 
   let previewing = false, previewTimer = 0;
@@ -227,6 +254,6 @@ export function mountVerify(root: HTMLElement): () => void {
       } }) : h('span', {}));
   };
   paint();
-  return () => { alive = false; clearTimeout(previewTimer); band.stop(); };
+  return () => { alive = false; unpinchPhoto?.(); clearTimeout(previewTimer); band.stop(); };
 }
 

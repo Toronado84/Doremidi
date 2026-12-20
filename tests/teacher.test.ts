@@ -298,3 +298,15 @@ test('TAKE block: a huge history is trimmed to fit', () => {
   const hist = Array.from({ length: 3 }, () => a);
   assert.ok(takeBlock(t, a, d, { history: hist }).length <= BLOCK_LIMIT);
 });
+
+test('TAKE block: the pedals are reported as data, and absent when none moved', () => {
+  const t = genTake({ pedal: 'clean' });
+  const a = analyseTake(t, { floorMs: 6 });
+  const j = JSON.parse(takeBlock(t, a, buildDebrief(a)).split('\n')[1]);
+  assert.ok(j.pedal && j.pedal.presses > 0);
+  assert.equal(j.pedal.mode, 'switch');
+  assert.ok(Array.isArray(j.pedal.range));
+  const t2 = genTake({});
+  const a2 = analyseTake(t2, { floorMs: 6 });
+  assert.equal(JSON.parse(takeBlock(t2, a2, buildDebrief(a2)).split('\n')[1]).pedal, undefined);
+});

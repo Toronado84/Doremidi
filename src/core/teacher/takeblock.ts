@@ -28,6 +28,7 @@ export function takeBlock(take: Take, a: Analysis, d: Debrief, o: TakeBlockOpts 
       ...(f.when ? { when: f.when.text, hits: `${f.when.hit.n}/${f.when.hit.of} vs ${f.when.rest.n}/${f.when.rest.of}` } : {}),
       ...(f.type ? { type: f.type } : {}), ...(f.plateau ? { plateau: true } : {}), ...(f.kind === 'strength' ? { strength: true } : {}),
     })),
+    ...(a.metrics.pedal && (a.metrics.pedal.presses || a.metrics.pedal.sostenuto || a.metrics.pedal.soft) ? { pedal: a.metrics.pedal } : {}),
     bars: a.bars.map((b) => ({ n: b.bar, off: b.offMs, wrong: b.wrong, vel: b.vel })),
     history: (o.history ?? []).slice(-4).map((h) => ({ date: ymd(h.startedAt), ref: h.refId ?? null, off: h.metrics.offAbs, ct: h.metrics.guideShare === null ? null : Math.round(h.metrics.guideShare * 100) / 100 })),
     tendencies: [],

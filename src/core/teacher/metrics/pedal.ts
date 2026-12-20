@@ -17,6 +17,9 @@ export interface PedalMetrics {
   blur: { count: number; of: number } | null;
   /** Soft-pedal (CC67) presses: logged and shown, not judged in v1. */
   una: number;
+  /** Sostenuto (CC66) presses, and the lowest and highest sustain value seen (0 to 127). */
+  sostenuto: number;
+  sustainRange: [number, number] | null;
 }
 
 export function pedalMetrics(events: Uint32Array | Decoded[], durationMs: number, notes: Note[], ref: GridRef | null): PedalMetrics {
@@ -48,5 +51,7 @@ export function pedalMetrics(events: Uint32Array | Decoded[], durationMs: number
     }
     if (of) { cleanChanges = { clean, of }; blur = { count: bl, of }; }
   }
-  return { share, mode, presses, cleanChanges, blur, una };
+  const sostenuto = ev.filter((e) => e.type === 0xb0 && e.d1 === 66 && e.d2 >= 64).length;
+  const sustainRange: [number, number] | null = cc.length ? [Math.min(...cc.map((e) => e.d2)), Math.max(...cc.map((e) => e.d2))] : null;
+  return { share, mode, presses, cleanChanges, blur, una, sostenuto, sustainRange };
 }
